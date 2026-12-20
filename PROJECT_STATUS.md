@@ -1,12 +1,14 @@
 # PROJECT_STATUS — NEXUS DESK
 
 Продукт: NEXUS DESK — локальный командный центр Windows (Python 3.12, PySide6, SQLite).
-Спецификация: `FINAL MASTER DEVELOPMENT PROMPT 2.0.md` (Release 2.0, 15 модулей, STAGE 0–16).
+Спецификация: `FINAL MASTER DEVELOPMENT PROMPT 3.0.md` (Release 3.0 — Intelligence Ecosystem). Release 2.0 завершён и принят.
 Базовая реализация 1.0 (10 модулей) унаследована и дорабатывается до 2.0.
 
 ## Текущий этап
 
-Release 2.0 завершён (STAGE 0–16). Пост-релизный цикл 2026-12-20: исправлены NEX-2 (разрешение .lnk),
+**Release 3.0, инкремент 1 (2026-12-20):** миграция графиков на pyqtgraph 0.14 (решение пользователя; прежний запрет pyqtgraph отменён, pywin32 по-прежнему не добавляется — ctypes), асинхронный on_show (Windows Control и история графика System Monitor ушли из GUI-потока; UX-заметка закрыта), Command Palette (Ctrl+K) с реестром команд и журналом command_history (миграция БД 4), NEXUS CONTROL v1 — allowlist CommandRouter без subprocess/LLM. Полный прогон: 122 passed / 1 skipped. Далее по спеке 3.0: NEXUS MEMORY, Storage Intelligence, расширенный реестр команд.
+
+Предыдущая стадия — Release 2.0 завершён (STAGE 0–16). Пост-релизный цикл 2026-12-20: исправлены NEX-2 (разрешение .lnk),
 NEX-3 (запуск UWP по AUMID), NEX-4 (пользовательский период аналитики в UI), NEX-5 (drag&drop
 виджетов); NEX-6 (SMART) — частично с честным UNKNOWN. Полный прогон: **99 passed / 1 skipped**.
 

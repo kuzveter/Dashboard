@@ -1,5 +1,20 @@
 # CHANGELOG — NEXUS DESK
 
+## 3.0.0-dev — 2026-12-20 (Release 3.0, инкремент 1)
+
+### Добавления
+
+- **PyQtGraph**: `ui/components/chart.py` переписан на pyqtgraph 0.14 (решение пользователя от 2026-12-20; прежнее решение «pyqtgraph НЕ добавлять» отменено). Публичный API LineChart сохранён (set_series/fixed_max/unit), фон прозрачен под тему, downsampling+clipToView. Зависимости: pyqtgraph>=0.13, pytest-qt>=4.2.
+- **Асинхронный on_show** (спека 3.0 §11/§19.16, закрыта UX-заметка KNOWN_ISSUES): `BasePage.run_async(ctx, fn, on_result, on_error, key)` — busy-guard «одна задача на секцию»; Windows Control (сеть/автозагрузка/службы/звук/компоненты) и System Monitor (чтение SQLite-истории графика) больше не блокируют GUI-поток при первом показе.
+- **Command Palette (Ctrl+K)** (спека 3.0 §6.8): `ui/components/command_palette.py` + `core/commands.py` — CommandRegistry (15 команд-разделов с русскими алиасами, переключение темы), история выполнения в command_history, выполнение через единый run_search_action.
+- **NEXUS CONTROL v1** (спека 3.0 §6.18): `core/control.py` — CommandRouter со строгим allowlist («открой <раздел>», «покажи загрузку CPU/RAM/GPU», «запусти <программа>», «найди <запрос>», «ошибки за сегодня»); без subprocess и LLM; произвольный текст — честный UNKNOWN, ничего не выполняется; каждая команда журналируется. Fallback палитры: «Выполнить: …».
+- **Миграция БД 4**: таблица command_history (+индекс по ts).
+
+### Изменено
+
+- requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.
+
+
 ## 2.0.0-dev — 2026-12-20
 
 ### Добавления

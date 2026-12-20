@@ -49,3 +49,20 @@ def test_palette_theme_toggle(window, mini_ctx, qtbot):
     p.select_command("theme_toggle")
     p.execute_current()
     assert mini_ctx.config.get("theme") != before
+
+
+def test_palette_router_fallback(window, mini_ctx, qtbot):
+    from nexus.core.control import CommandRouter
+    window.router = CommandRouter(mini_ctx, window)
+    p = window.palette
+    p.router = window.router
+    mini_ctx.apps.list = lambda search="": [{"id": 3, "name": "Калькулятор", "path": ""}]
+    qtbot.addWidget(p)
+    p.open_()
+    p.filter_input.setText("запусти калькулятор")
+    assert p.has_router_fallback()                    # предложение «Выполнить: …»
+    row = mini_ctx.db.query("SELECT command, status FROM command_history WHERE source='nexus_control'")
+    p.execute_current()
+    assert window.current_page != ""                  # окно живо; действие не крэшило
+    row2 = mini_ctx.db.query("SELECT command, status FROM command_history WHERE source='nexus_control'")
+    assert row2 and row2[-1]["command"].startswith("запусти") and row2[-1]["status"] == "DONE"

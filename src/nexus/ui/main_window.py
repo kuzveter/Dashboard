@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QMenu, QSystemTrayIcon, QHB
 
 from nexus.core import module_registry as reg
 from nexus.core.commands import build_default_registry
+from nexus.core.control import CommandRouter
 from nexus.core.search import global_search
 from nexus.ui.components.command_palette import CommandPalette
 from nexus.ui.components.search_popup import GlobalSearchBox, SearchPopup
@@ -118,7 +119,9 @@ class MainWindow(QMainWindow):
         self.nav.page_selected.connect(self.show_page)
 
         # Command Palette (Ctrl+K, spec 3.0 §6.8) — over the same action pipeline as global search
+        self.router = CommandRouter(ctx, self)          # NEXUS CONTROL v1 (spec §6.18)
         self.palette = CommandPalette(self, ctx, build_default_registry(ctx, self))
+        self.palette.router = self.router
         from PySide6.QtGui import QKeySequence, QShortcut
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.palette.open_)
 
