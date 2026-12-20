@@ -12,6 +12,7 @@ from nexus.ui.pages.base import NotImplementedPage
 def win(tmp_path):
     app = QApplication.instance() or QApplication([])
     ctx = AppContext(base=tmp_path)
+    ctx.config.set("close_to_tray", False)  # tests close windows for real
     w = MainWindow(ctx)
     w.show()
     yield w

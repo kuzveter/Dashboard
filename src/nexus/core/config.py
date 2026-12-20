@@ -20,8 +20,9 @@ DEFAULTS = {
     "launch_history_enabled": True,
     "notifications_muted": [],
     "window_geometry": None,
-    "close_to_tray": False,
+    "close_to_tray": True,
     "history_days": 30,
+    "nav_order": [],
 }
 
 

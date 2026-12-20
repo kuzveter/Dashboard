@@ -1,11 +1,13 @@
 import logging
 from datetime import datetime
 
-from PySide6.QtCore import QByteArray, QTimer
+from PySide6.QtCore import QPoint, QByteArray, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QFrame, QMenu, QSystemTrayIcon, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QPushButton,
                                QStackedWidget, QVBoxLayout, QWidget)
 
 from nexus.core import module_registry as reg
+from nexus.core.search import global_search
+from nexus.ui.components.search_popup import GlobalSearchBox, SearchPopup
 from nexus.ui.navigation import NavigationPanel
 from nexus.ui.pages.base import NotImplementedPage
 from nexus.ui.pages.ai_center_page import AiCenterPage
@@ -47,9 +49,10 @@ class MainWindow(QMainWindow):
         title = QLabel("NEXUS DESK")
         title.setObjectName("h1")
         tl.addWidget(title)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("Поиск по разделам…")
-        self.search.setMaximumWidth(360)
+        self.search_popup = SearchPopup(self)
+        self.search = GlobalSearchBox(self.search_popup)
+        self.search.setPlaceholderText("Поиск: разделы, программы, проекты, AI, закладки, настройки…")
+        self.search.setMaximumWidth(420)
         self.search.returnPressed.connect(self._search)
         tl.addWidget(self.search)
         tl.addStretch(1)
@@ -66,6 +69,7 @@ class MainWindow(QMainWindow):
         body = QHBoxLayout()
         body.setSpacing(0)
         self.nav = NavigationPanel(bool(ctx.config.get("nav_collapsed")))
+        self.nav.set_order(ctx.config.get("nav_order") or [])
         body.addWidget(self.nav)
         self.stack = QStackedWidget()
         body.addWidget(self.stack, 1)
@@ -97,7 +101,7 @@ class MainWindow(QMainWindow):
             "automation_center": lambda: AutomationCenterPage(ctx),
             "notifications": lambda: NotificationsPage(ctx),
             "plugin_manager": lambda: PluginManagerPage(ctx),
-            "settings": lambda: SettingsPage(ctx, self.apply_theme),
+            "settings": lambda: SettingsPage(ctx, self.apply_theme, on_nav_order=self.nav.set_order),
         }
         for m in reg.MODULES:
             factory = factories.get(m.id)
@@ -116,7 +120,18 @@ class MainWindow(QMainWindow):
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(self.windowIcon() if not self.windowIcon().isNull() else QApplication.style().standardIcon(QApplication.style().StandardPixmap.SP_ComputerIcon), self)
             menu = QMenu()
-            menu.addAction("Показать", self._restore)
+            menu.addAction("Показать NEXUS DESK", self._restore)
+            menu.addAction("Состояние компьютера", lambda: (self._restore(), self.show_page("command_center")))
+            menu.addAction("Открыть мониторинг", lambda: (self._restore(), self.show_page("system_monitor")))
+            menu.addAction("Открыть AI Center", lambda: (self._restore(), self.show_page("ai_center")))
+            menu.addAction("Настройки", lambda: (self._restore(), self.show_page("settings")))
+            qa = menu.addMenu("Быстрые действия")
+            try:
+                for a in self.ctx.apps.recent(5):
+                    qa.addAction(a["name"], lambda checked=False, aid=a["id"]: self.ctx.apps.launch(aid))
+            except Exception:
+                log.warning("quick actions unavailable")
+            menu.addSeparator()
             menu.addAction("Выход", self._exit)
             self.tray.setContextMenu(menu)
             self.tray.activated.connect(lambda r: self._restore() if r == QSystemTrayIcon.Trigger else None)
@@ -130,11 +145,22 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(1000)
+        self._search_timer = QTimer(self)
+        self._search_timer.setSingleShot(True)
+        self._search_timer.setInterval(250)
+        self._search_timer.timeout.connect(self._do_search)
+        self.search.textChanged.connect(lambda _: self._search_timer.start())
         mon.sample_ready.connect(self._on_sample)
         self._tick()
 
     def _tick(self):
         self.clock.setText(datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        try:
+            svc = self.ctx.services.status()
+            running = sum(1 for s in svc if s["state"] == "RUNNING")
+            self.status.setText(f"v2.0.0-dev · БД v{self.ctx.db.version()} · сервисы {running}/{len(svc)} · данные: {self.ctx.data_dir}")
+        except Exception:
+            pass
 
     def _on_sample(self, s):
         n = self.ctx.notifier.unread()
@@ -154,13 +180,40 @@ class MainWindow(QMainWindow):
         if hasattr(self.pages[module_id], "on_show"):
             self.pages[module_id].on_show()
 
+    def _do_search(self):
+        try:
+            self.search_popup.show_results(global_search(self.ctx, self.search.text()))
+        except Exception:
+            log.exception("global search failed")
+
     def _search(self):
+        res = self.search_popup.current_result() if self.search_popup.isVisible() else None
+        if res:
+            self.run_search_action(res)
+            return
         q = self.search.text().strip().lower()
         for m in reg.MODULES:
             if q and (q in m.title.lower() or q in m.description.lower() or q in m.id):
                 self.show_page(m.id)
                 return
         self.status.setText(f"Ничего не найдено по запросу «{q}»")
+
+    def run_search_action(self, res: dict):
+        kind, val = res["action"]
+        if kind == "page":
+            self._restore()
+            self.show_page(val)
+        elif kind == "launch_app":
+            try:
+                self.ctx.apps.launch(val)
+            except Exception as e:
+                self.status.setText(f"Запуск не удался: {e}")
+        elif kind == "open_path":
+            from nexus.adapters import platform_utils as pu
+            try:
+                pu.open_path(val)
+            except Exception as e:
+                self.status.setText(f"Не удалось открыть: {e}")
 
     def _restore(self):
         self.showNormal(); self.activateWindow()

@@ -46,3 +46,12 @@ class NavigationPanel(QFrame):
     def select(self, module_id: str) -> None:
         if module_id in self.buttons:
             self.buttons[module_id].setChecked(True)
+
+    def set_order(self, order: list[str]) -> None:
+        """Apply user-defined section order (spec 2.0 §4.3); unknown ids keep trailing default order."""
+        if not order:
+            return
+        lay = self.layout()
+        ordered = [mid for mid in order if mid in self.buttons] + [mid for mid in self.buttons if mid not in order]
+        for i, mid in enumerate(ordered):
+            lay.insertWidget(i + 1, self.buttons[mid])  # index 0 is the toggle button

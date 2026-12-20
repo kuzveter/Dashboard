@@ -2,18 +2,19 @@ from pathlib import Path
 
 from nexus.adapters import windows as win
 from nexus.adapters.platform_utils import IS_WIN
+from nexus.core.module_registry import MODULES
 from nexus.ui.components.common import confirm as ask, error as show_error
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox,
-                               QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QListWidget,
+                               QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QVBoxLayout)
 
 from nexus.ui.pages.base import BasePage, card
 from nexus.ui.theme_manager import THEMES
 
 
 class SettingsPage(BasePage):
-    def __init__(self, ctx, apply_theme):
+    def __init__(self, ctx, apply_theme, on_nav_order=None):
         super().__init__("Settings & Security")
-        self.ctx, self.apply_theme = ctx, apply_theme
+        self.ctx, self.apply_theme, self.on_nav_order = ctx, apply_theme, on_nav_order
         cfg = ctx.config
 
         c = card()
@@ -104,7 +105,49 @@ class SettingsPage(BasePage):
         self.log_view.setReadOnly(True)
         al.addWidget(self.log_view)
         self.layout_.addWidget(a, 1)
+
+        o = card()
+        ol = QVBoxLayout(o)
+        ol.addWidget(QLabel("Порядок разделов навигации"))
+        self.order_list = QListWidget()
+        self.order_list.setMaximumHeight(160)
+        ids = [m.id for m in MODULES]
+        saved = cfg.get("nav_order") or []
+        ordered = [i for i in saved if i in ids] + [i for i in ids if i not in saved]
+        for mid in ordered:
+            title = next(m.title for m in MODULES if m.id == mid)
+            self.order_list.addItem(title)
+            self.order_list.item(self.order_list.count() - 1).setData(0x0100, mid)  # Qt.UserRole
+        orow = QHBoxLayout()
+        b_up = QPushButton("↑")
+        b_down = QPushButton("↓")
+        b_save = QPushButton("Сохранить порядок")
+        b_up.clicked.connect(lambda: self._move_order(-1))
+        b_down.clicked.connect(lambda: self._move_order(1))
+        b_save.clicked.connect(self._save_order)
+        orow.addWidget(b_up)
+        orow.addWidget(b_down)
+        orow.addWidget(b_save)
+        orow.addStretch(1)
+        ol.addLayout(orow)
+        self.layout_.addWidget(o)
         self.on_show()
+
+    def _move_order(self, delta: int) -> None:
+        r = self.order_list.currentRow()
+        n = r + delta
+        if 0 <= r < self.order_list.count() and 0 <= n < self.order_list.count():
+            item = self.order_list.takeItem(r)
+            self.order_list.insertItem(n, item)
+            self.order_list.setCurrentRow(n)
+
+    def _save_order(self) -> None:
+        order = [self.order_list.item(i).data(0x0100) for i in range(self.order_list.count())]
+        self.ctx.config.set("nav_order", order)
+        if self.on_nav_order:
+            self.on_nav_order(order)
+        self.ctx.db.log_activity("nav_order", "ok", "settings")
+        self.status.setText("Порядок разделов сохранён.")
 
     def _apply(self, *_):
         cfg = self.ctx.config
