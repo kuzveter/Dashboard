@@ -1,4 +1,6 @@
 PySide6-Essentials>=6.6
 psutil>=5.9
+pyqtgraph>=0.13
 pycaw>=20230407; sys_platform == "win32"
 pytest>=8.0
+pytest-qt>=4.2
