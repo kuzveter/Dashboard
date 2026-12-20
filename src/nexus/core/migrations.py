@@ -89,6 +89,36 @@ CREATE TABLE command_history (
   status TEXT NOT NULL, detail TEXT DEFAULT '');
 CREATE INDEX idx_command_history_ts ON command_history(ts);
 """),
+    (5, """-- Release 3.0 increment 2: NEXUS MEMORY knowledge base (spec 3.0 §6.17).
+CREATE TABLE knowledge_items (
+  id INTEGER PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT DEFAULT '',
+  ref TEXT DEFAULT '', path TEXT DEFAULT '', note TEXT DEFAULT '',
+  source TEXT NOT NULL DEFAULT 'user', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX idx_knowledge_kind ON knowledge_items(kind);
+CREATE INDEX idx_knowledge_ref ON knowledge_items(ref);
+CREATE TABLE knowledge_tags (
+  id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE knowledge_item_tags (
+  item_id INTEGER NOT NULL REFERENCES knowledge_items(id) ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES knowledge_tags(id) ON DELETE CASCADE,
+  PRIMARY KEY(item_id, tag_id));
+CREATE TABLE knowledge_links (
+  id INTEGER PRIMARY KEY, from_item INTEGER NOT NULL REFERENCES knowledge_items(id) ON DELETE CASCADE,
+  to_item INTEGER NOT NULL REFERENCES knowledge_items(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL DEFAULT 'related');
+CREATE TABLE knowledge_changes (
+  id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES knowledge_items(id) ON DELETE CASCADE,
+  ts TEXT NOT NULL, what TEXT NOT NULL);
+CREATE INDEX idx_knowledge_changes_item ON knowledge_changes(item_id);
+CREATE TABLE indexed_locations (
+  id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, enabled INTEGER NOT NULL DEFAULT 1,
+  added_at TEXT NOT NULL, indexed_at TEXT, files INTEGER);
+CREATE TABLE knowledge_files (
+  id INTEGER PRIMARY KEY, location_id INTEGER NOT NULL REFERENCES indexed_locations(id) ON DELETE CASCADE,
+  path TEXT NOT NULL UNIQUE, name TEXT NOT NULL, ext TEXT DEFAULT '',
+  size_bytes INTEGER, mtime TEXT DEFAULT '');
+CREATE INDEX idx_knowledge_files_name ON knowledge_files(name);
+"""),
 ]
 
 SCHEMA_VERSION = MIGRATIONS[-1][0]
