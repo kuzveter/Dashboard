@@ -92,8 +92,9 @@ class MainWindow(QMainWindow):
             "settings": lambda: SettingsPage(ctx, self.apply_theme),
         }
         for m in reg.MODULES:
+            factory = factories.get(m.id)
             try:
-                page = factories[m.id]()
+                page = factory() if factory else NotImplementedPage(m)
             except Exception as e:   # one broken module must not take the app down
                 log.exception("page %s failed to build", m.id)
                 ctx.bus.publish("app_error", f"page {m.id}: {e}")

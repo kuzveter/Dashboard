@@ -1,4 +1,4 @@
-"""SQLite with versioned migrations, foreign keys, backup/restore."""
+"""SQLite with versioned migrations, foreign keys, backup/restore. SQL lives in core/migrations.py."""
 import logging
 import shutil
 import sqlite3
@@ -6,62 +6,11 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from nexus.core.migrations import MIGRATIONS, SCHEMA_VERSION  # re-exported for compatibility
+
 log = logging.getLogger("nexus.database")
 
-MIGRATIONS: list[tuple[int, str]] = [
-    (1, """
-CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE application_categories (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
-CREATE TABLE applications (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT, source TEXT,
-  identifier TEXT UNIQUE, category_id INTEGER REFERENCES application_categories(id) ON DELETE SET NULL,
-  favorite INTEGER NOT NULL DEFAULT 0, available INTEGER NOT NULL DEFAULT 1, discovered_at TEXT NOT NULL);
-CREATE INDEX idx_applications_name ON applications(name);
-CREATE TABLE application_launches (
-  id INTEGER PRIMARY KEY, application_id INTEGER NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
-  launched_at TEXT NOT NULL);
-CREATE INDEX idx_launches_app_time ON application_launches(application_id, launched_at);
-CREATE TABLE projects (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE, type TEXT,
-  favorite INTEGER NOT NULL DEFAULT 0, excluded INTEGER NOT NULL DEFAULT 0,
-  state TEXT NOT NULL DEFAULT 'detected', last_modified TEXT);
-CREATE TABLE project_metadata (
-  project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  key TEXT NOT NULL, value TEXT, PRIMARY KEY(project_id, key));
-CREATE TABLE ai_tools (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, version TEXT, path TEXT, kind TEXT,
-  source TEXT, status TEXT NOT NULL DEFAULT 'UNKNOWN', detected_at TEXT);
-CREATE TABLE ai_models (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, format TEXT, path TEXT NOT NULL UNIQUE,
-  size_bytes INTEGER, file_count INTEGER, quantization TEXT, engine TEXT);
-CREATE TABLE ai_projects (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, work_path TEXT,
-  model_id INTEGER REFERENCES ai_models(id) ON DELETE SET NULL,
-  tool_id INTEGER REFERENCES ai_tools(id) ON DELETE SET NULL,
-  notes TEXT, state TEXT);
-CREATE TABLE system_metrics (
-  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, metric TEXT NOT NULL, value REAL NOT NULL);
-CREATE INDEX idx_metrics_metric_ts ON system_metrics(metric, ts);
-CREATE TABLE system_events (
-  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL, details TEXT);
-CREATE TABLE notifications (
-  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, category TEXT NOT NULL, title TEXT NOT NULL,
-  body TEXT, action TEXT, dedupe_key TEXT, read INTEGER NOT NULL DEFAULT 0);
-CREATE INDEX idx_notifications_dedupe ON notifications(dedupe_key, ts);
-CREATE TABLE user_groups (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, scope TEXT NOT NULL DEFAULT 'bookmarks');
-CREATE TABLE bookmarks (
-  id INTEGER PRIMARY KEY, path TEXT NOT NULL, title TEXT,
-  group_id INTEGER REFERENCES user_groups(id) ON DELETE SET NULL, position INTEGER NOT NULL DEFAULT 0);
-CREATE TABLE activity_log (
-  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, action TEXT NOT NULL, result TEXT NOT NULL, source TEXT NOT NULL);
-"""),
-    (2, """
-ALTER TABLE applications ADD COLUMN group_id INTEGER REFERENCES user_groups(id) ON DELETE SET NULL;
-ALTER TABLE projects ADD COLUMN note TEXT;
-"""),
-]
-
-SCHEMA_VERSION = MIGRATIONS[-1][0]
+__all__ = ["MIGRATIONS", "SCHEMA_VERSION", "Database", "now"]
 
 
 def now() -> str:

@@ -6,6 +6,9 @@ from nexus.core.database import Database
 from nexus.core.event_bus import EventBus
 from nexus.core.logging import setup_logging
 from nexus.core.workers import WorkerPool
+from nexus.core.scheduler import Scheduler
+from nexus.core.service_manager import ServiceManager
+from nexus.core.plugin_manager import PluginManager
 from nexus.modules.notifications.service import NotificationService
 
 log = logging.getLogger("nexus.app")
@@ -35,6 +38,11 @@ class AppContext:
         self.projects = ProjectStore(self.db, self.config)
         self.ai = AiStore(self.db, self.config)
         self.bookmarks = Bookmarks(self.db)
+        self.services = ServiceManager()
+        self.scheduler = Scheduler(self)
+        self.plugins = PluginManager(self)
+        self.services.register("scheduler", start=self.scheduler.start, stop=self.scheduler.shutdown)
+        self.services.register("plugins", start=self.plugins.discover_and_register)
         self.bus.subscribe("app_error", self._log_app_error)
         if self.config.load_error:
             log.warning("config was corrupt, defaults used: %s", self.config.load_error)
@@ -56,6 +64,7 @@ class AppContext:
         self._closed = True
         if self.monitor and not self.monitor.stop():
             log.warning("monitor thread did not stop in time")
+        self.services.stop_all()
         if not self.workers.shutdown():
             log.warning("workers did not finish in time")
         self.db.log_activity("shutdown", "ok", "app")
@@ -71,4 +80,5 @@ def run(argv) -> int:
     ctx = AppContext(debug=debug)
     win = MainWindow(ctx)
     win.show()
+    ctx.services.start_all()
     return app.exec()

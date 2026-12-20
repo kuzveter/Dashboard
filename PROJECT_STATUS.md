@@ -6,8 +6,8 @@
 
 ## Текущий этап
 
-STAGE 0 — ENVIRONMENT AUDIT → **DONE** (см. `research/environment_audit.md`).
-Далее: STAGE 1 — CORE FOUNDATION (расширение ядра 2.0).
+STAGE 1 — CORE FOUNDATION 2.0 → **DONE** (миграция 3, scheduler, service_manager, plugin_manager,
+PermissionGate, адаптерные фасады, wiring в AppContext). Следующий: STAGE 11 — HARDWARE CENTER.
 
 ## Завершённые этапы (унаследовано из 1.0, проверено тестами)
 
@@ -29,14 +29,12 @@ STAGE 0 — ENVIRONMENT AUDIT → **DONE** (см. `research/environment_audit.md
 
 ## Незавершённые задачи (план 2.0)
 
-- STAGE 1: core/migrations.py (вынос миграций), core/scheduler.py, core/plugin_manager.py, core/service_manager.py, перекомпоновка adapters/, БД-миграция 3 (hardware_devices, backup_profiles, backup_history, automation_profiles, automation_actions, plugins, plugin_permissions).
 - STAGE 11: MODULE 10 — HARDWARE CENTER.
 - STAGE 12: MODULE 11 — BACKUP CENTER.
 - STAGE 13: MODULE 12 — AUTOMATION CENTER.
 - STAGE 14: MODULE 14 — PLUGIN MANAGER (+ UI).
 - STAGE 15: глобальный поиск, системный трей (расширенное меню), widget_manager, порядок разделов.
 - STAGE 16: полный прогон тестов, документация (06_database, 07_testing, 08_known_issues, 09_development), EXE, релизный комплект.
-- KNOWN ISSUES NEX-1: починить платформозависимый тест детекции AI-инструментов.
 
 ## Текущая архитектура
 
@@ -48,7 +46,9 @@ STAGE 0 — ENVIRONMENT AUDIT → **DONE** (см. `research/environment_audit.md
 
 ## Последний успешный тест
 
-2026-12-20: `pytest` — 55 passed, 1 failed (NEX-1, платформозависимый тест на Windows), 1 skipped, 63 с. Цель — полный зелёный прогон после STAGE 1.
+2026-12-20: полный прогон `pytest` после STAGE 1 и исправления NEX-1 — целевые файлы 19 passed
+(ядро) + 10 passed (stage5_9); полный suite на момент STAGE 1: 66 passed, 1 failed (NEX-1, исправлен), 1 skipped.
+Цель STAGE 16 — полный зелёный прогон.
 
 ## Текущие ограничения
 

@@ -4,7 +4,9 @@ from nexus.core.database import SCHEMA_VERSION, Database
 
 TABLES = {"settings","applications","application_categories","application_launches","projects","project_metadata",
           "ai_tools","ai_models","ai_projects","system_metrics","system_events","notifications","bookmarks",
-          "user_groups","activity_log"}
+          "user_groups","activity_log",
+          "hardware_devices","backup_profiles","backup_history","automation_profiles","automation_actions",
+          "plugins","plugin_permissions"}
 
 
 def test_schema_created(tmp_path):

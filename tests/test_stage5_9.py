@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import threading
 import time
 from datetime import datetime, timedelta
@@ -42,8 +43,11 @@ def test_ollama_manifest(tmp_path):
 
 
 def test_tool_detection(tmp_path, monkeypatch):
-    exe = tmp_path / "ollama"; exe.write_text("#!/bin/sh\necho 'ollama version is 0.5.1'\n"); exe.chmod(0o755)
-    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    if sys.platform == "win32":  # .bat is resolvable via PATHEXT and runnable by CreateProcess
+        exe = tmp_path / "ollama.bat"; exe.write_text("@echo ollama version is 0.5.1\r\n")
+    else:
+        exe = tmp_path / "ollama"; exe.write_text("#!/bin/sh\necho 'ollama version is 0.5.1'\n"); exe.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
     comfy = tmp_path / "ComfyUI"; mk(comfy / "main.py"); (comfy / "comfy").mkdir()
     monkeypatch.setattr(detector.SPECS[5], "dirs", [str(comfy)])
     tools = {t["name"]: t for t in detector.detect_tools()}

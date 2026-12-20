@@ -5,11 +5,11 @@
 ### Добавления
 
 - Спецификация Release 2.0 сохранена: `FINAL MASTER DEVELOPMENT PROMPT 2.0.md`.
-- STAGE 0: аудит целевой среды `research/environment_audit.md` (Windows 11 IoT LTSC 26100 x64, Python 3.12.10, NVIDIA RTX 3050 + nvidia-smi, 4×NTFS, без elevation).
-- Документы управления состоянием: `PROJECT_STATUS.md`, `KNOWN_ISSUES.md`, `CHANGELOG.md`.
+- STAGE 1 (ядро 2.0): `core/migrations.py` — миграция 3 (hardware_devices, backup_profiles, backup_history, automation_profiles, automation_actions, plugins, plugin_permissions); `core/scheduler.py` — персистентный планировщик задач через WorkerPool; `core/service_manager.py` — реестр сервисов с жизненным циклом; `core/plugin_manager.py` — реальная система плагинов (discovery→validation→registration→activation, default-deny разрешения); `core/permissions.py` — PermissionGate (10 категорий, журналирование); фасады адаптеров cpu/memory/storage/network/ai_engines; интеграция в AppContext (services.start_all при запуске, stop_all при завершении).
 
 ### Исправления
 
+- NEX-1: платформозависимый тест детекции AI-инструментов падал на Windows (unix-фейк не исполнялся) — теперь `.bat`-фейк и `os.pathsep`. Детектор не менялся.
 - (1.0 → GitHub sync) Локальная копия обновлена до актуальной версии репозитория: фикс стрелок QSpinBox и индикаторов QCheckBox в теме, добавлены иконки arrow_up/down (dark/light).
 
 ### Изменения
@@ -18,4 +18,4 @@
 
 ### Известные проблемы
 
-- NEX-1…NEX-6 — см. `KNOWN_ISSUES.md`.
+- NEX-1 исправлен; NEX-2…NEX-6 открыты — см. `KNOWN_ISSUES.md`.
