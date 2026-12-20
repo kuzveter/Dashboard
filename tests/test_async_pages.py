@@ -1,0 +1,41 @@
+"""Async on_show plumbing: BasePage.run_async busy-guard (plan Task 2)."""
+import threading
+
+from nexus.core.application import AppContext
+from nexus.ui.pages.windows_control_page import WindowsControlPage
+
+import pytest
+
+
+@pytest.fixture
+def mini_ctx(tmp_path):
+    return AppContext(base=tmp_path)
+
+
+def test_run_async_delivers_result(qtbot, mini_ctx):
+    page = WindowsControlPage(mini_ctx)
+    got = []
+    page.run_async(mini_ctx, lambda: [1, 2], lambda rows: got.append(rows), key="net")
+    qtbot.waitUntil(lambda: got == [[1, 2]], timeout=3000)
+    assert not page._section_busy("net")
+
+
+def test_run_async_skips_when_section_busy(qtbot, mini_ctx):
+    page = WindowsControlPage(mini_ctx)
+    calls = []
+    gate = threading.Event()
+    page.run_async(mini_ctx, lambda: gate.wait(2) and "first", lambda r: calls.append(r), key="svc")
+    assert page._section_busy("svc")
+    page.run_async(mini_ctx, lambda: "second", lambda r: calls.append(r), key="svc")  # пропустится
+    gate.set()
+    qtbot.waitUntil(lambda: not page._section_busy("svc"), timeout=3000)
+    assert calls == ["first"]
+
+
+def test_run_async_reports_error(qtbot, mini_ctx):
+    page = WindowsControlPage(mini_ctx)
+    errs = []
+    page.run_async(mini_ctx, lambda: 1 / 0, lambda r: None, on_error=lambda e: errs.append(e), key="x")
+    qtbot.waitUntil(lambda: bool(errs), timeout=3000)
+    assert "ZeroDivisionError" in errs[0]
+    assert not page._section_busy("x")

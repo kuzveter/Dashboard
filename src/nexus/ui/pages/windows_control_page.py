@@ -51,7 +51,7 @@ class WindowsControlPage(BasePage):
         def done(rows):
             self._startup = rows
             fill_table(self.start_t, [[r["name"], r["path"], r["source"], "включено" if r["enabled"] else "отключено", r["publisher"] or "UNKNOWN"] for r in rows], user_data=list(range(len(rows))))
-        self.ctx.workers.submit(win.startup_entries, done, lambda e: self.banner.setText(e))
+        self.run_async(self.ctx, win.startup_entries, done, lambda e: self.banner.setText(e), key="startup")
 
     def toggle(self, enable):
         i = selected_data(self.start_t)
@@ -65,7 +65,7 @@ class WindowsControlPage(BasePage):
         def done(rows):
             self._svcs = rows
             fill_table(self.svc_t, [[("⚠ " if r["critical"] else "") + r["name"], r["id"], r["status"], r["start_type"], r["description"]] for r in rows], user_data=list(range(len(rows))))
-        self.ctx.workers.submit(win.services, done, lambda e: self.banner.setText(e))
+        self.run_async(self.ctx, win.services, done, lambda e: self.banner.setText(e), key="services")
 
     def _svc(self):
         i = selected_data(self.svc_t)
@@ -93,18 +93,28 @@ class WindowsControlPage(BasePage):
         safe_call(self, win.power, a); self.ctx.db.log_activity(f"power {a}", "requested", "windows_control")
 
     def load_audio(self):
-        try:
-            s = win.audio_state(); self.audio_lbl.setText(f"Звук: {s['device']}, громкость {s['volume']}%, {'mute' if s['muted'] else 'звук включён'}. {s['switching']}"); self.vol.setValue(s["volume"])
-        except Exception as e: self.audio_lbl.setText(f"Звук: {e}")
+        def done(state):
+            self.audio_lbl.setText(f"Звук: {state['device']}, громкость {state['volume']}%, {'mute' if state['muted'] else 'звук включён'}. {state['switching']}")
+            self.vol.setValue(state["volume"])
+        self.run_async(self.ctx, win.audio_state, done, lambda e: self.audio_lbl.setText(f"Звук: {e}"), key="audio")
 
     def load_net(self):
-        ifs = sysinfo.interfaces()
-        fill_table(self.net_t, [[i["name"], "подключён" if i["up"] else "отключён", i["ip"] or "—", i["mask"] or "—", f"{i['speed_mbps']} Мбит/с" if i["speed_mbps"] else "UNKNOWN"] for i in ifs])
-        gd = sysinfo.gateway_dns(); self.net_l.setText(f"Шлюз: {gd['gateway'] or 'UNKNOWN'} · DNS: {', '.join(gd['dns']) or 'UNKNOWN'} (источник: {gd['source']})")
+        def net_rows():
+            ifs = sysinfo.interfaces(); gd = sysinfo.gateway_dns()
+            return [[i["name"], "подключён" if i["up"] else "отключён", i["ip"] or "—", i["mask"] or "—", f"{i['speed_mbps']} Мбит/с" if i["speed_mbps"] else "UNKNOWN"] for i in ifs], gd
+        def done(payload):
+            rows, gd = payload
+            fill_table(self.net_t, rows)
+            self.net_l.setText(f"Шлюз: {gd['gateway'] or 'UNKNOWN'} · DNS: {', '.join(gd['dns']) or 'UNKNOWN'} (источник: {gd['source']})")
+        self.net_l.setText("Загрузка…")
+        self.run_async(self.ctx, net_rows, done, lambda e: self.net_l.setText(f"Сеть: {e}"), key="net")
+
+    def load_components(self):
+        def done(comps):
+            self.comp.setText("Компоненты: " + "; ".join(f"{c['name']} — {c['status']}" for c in comps))
+        self.run_async(self.ctx, win.windows_components, done, lambda e: self.comp.setText(str(e)), key="components")
 
     def on_show(self):
         self.load_net()
         if pu.IS_WIN:
-            self.load_startup(); self.load_services(); self.load_audio()
-            try: self.comp.setText("Компоненты: " + "; ".join(f"{c['name']} — {c['status']}" for c in win.windows_components()))
-            except Exception as e: self.comp.setText(str(e))
+            self.load_startup(); self.load_services(); self.load_audio(); self.load_components()
