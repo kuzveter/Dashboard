@@ -16,7 +16,7 @@ def mini_ctx(tmp_path):
 @pytest.fixture
 def workdir(tmp_path):
     root = tmp_path / "work"
-    (root / "a").mkdir(); (root / "a" / "b").mkdir()
+    (root / "a" / "b").mkdir(parents=True)
     (root / "a" / "b" / "report_final.txt").write_text("x")
     (root / "a" / "notes.md").write_text("x")
     (root / ".git").mkdir(); (root / ".git" / "config").write_text("x")
