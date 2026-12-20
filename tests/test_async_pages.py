@@ -60,3 +60,32 @@ def test_refresh_chart_loads_history_async(qtbot, mini_ctx, monkeypatch):
     qtbot.waitUntil(lambda: not page._section_busy("chart"), timeout=3000)
     assert page.chart.series.get("CPU %") == [(1.0, 5.0), (2.0, 7.0)]
     mini_ctx.shutdown()
+
+
+def test_chart_history_stale_discard_and_latest_reissue(qtbot, mini_ctx, monkeypatch):
+    import time as _time
+    from nexus.ui.pages.system_monitor_page import SystemMonitorPage
+    mini_ctx.start_monitor()
+    page = SystemMonitorPage(mini_ctx)
+    slow_history = lambda metric, seconds, max_points=300: (
+        _time.sleep(0.15), [(1.0, float(seconds))])[-1]
+    monkeypatch.setattr(mini_ctx.monitor.store, "history", slow_history)
+    for cb in page.metric_boxes.values():
+        cb.setChecked(False)
+    page.metric_boxes["cpu"].setChecked(True)
+
+    page.interval.setCurrentText("15 минут")       # 900 — async load starts
+    page.refresh_chart()
+    page.interval.setCurrentText("1 час")          # 3600 — guard skips, request must be re-issued
+    page.refresh_chart()
+    qtbot.waitUntil(lambda: not page._section_busy("chart"), timeout=3000)
+    assert page.chart.series["CPU %"] == [(1.0, 3600.0)]   # latest request wins, not 900
+
+    page.interval.setCurrentText("15 минут")
+    page.refresh_chart()                           # pending 900
+    page.interval.setCurrentText("60 секунд")      # live branch paints immediately
+    page.refresh_chart()
+    live_series = dict(page.chart.series)
+    qtbot.waitUntil(lambda: not page._section_busy("chart"), timeout=3000)
+    assert page.chart.series == live_series        # stale 900 payload discarded
+    mini_ctx.shutdown()

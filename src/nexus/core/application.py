@@ -40,6 +40,8 @@ class AppContext:
         self.projects = ProjectStore(self.db, self.config)
         self.ai = AiStore(self.db, self.config)
         self.bookmarks = Bookmarks(self.db)
+        from nexus.core.permissions import PermissionGate
+        self.permissions = PermissionGate(self.db)
         self.services = ServiceManager()
         self.scheduler = Scheduler(self)
         self.plugins = PluginManager(self)

@@ -54,6 +54,31 @@ class CommandRouter:
     def _normalize(self, text: str) -> str:
         return re.sub(r"\s+", " ", (text or "").strip().lower()).replace("ё", "е")
 
+    def _best_module(self, target: str):
+        """Token-based matching (review fix 4): a module wins by the longest matched target
+        token; aliases shorter than 4 chars match only by equality — so «ии» can no longer
+        hijack «автоматизации», and «центр» loses «центр уведомлений» to notifications."""
+        toks = target.split()
+        best, best_score = None, 0
+        for mod in reg.MODULES:
+            aliases = set(MODULE_ALIASES.get(mod.id, "").split()) | {mod.title.lower()}
+            for a in aliases:
+                for t in toks:
+                    if a == t:
+                        s = len(t)
+                    elif len(a) >= 4 and len(t) >= 4 and (t.startswith(a) or a.startswith(t)):
+                        s = len(t)
+                    else:
+                        cp = 0
+                        for ca, ct in zip(a, t):
+                            if ca != ct:
+                                break
+                            cp += 1
+                        s = len(t) if cp >= 6 and len(t) >= 6 else 0
+                    if s > best_score:
+                        best, best_score = mod, s
+        return best
+
     def _match(self, q: str) -> dict:
         if not q:
             return {"status": "UNKNOWN", "text": "Пустая команда.", "action": None}
@@ -61,13 +86,10 @@ class CommandRouter:
         # открой / покажи раздел
         m = re.match(r"^(?:откр(?:ой|ыть)|показ(?:ать|ывай)|переключись на)\s+(.+)$", q)
         if m:
-            target = m.group(1)
-            for mod in reg.MODULES:
-                aliases = MODULE_ALIASES.get(mod.id, "") + " " + mod.title.lower()
-                if any(a and (a == target or a in target) for a in aliases.split()):
-                    return {"status": "DONE", "text": f"Открываю: {mod.title}", "action": ("page", mod.id)}
-            # запустить приложение через "открой <имя>" тоже честно вернём как поиск
-            return {"status": "UNKNOWN", "text": f"Раздел «{target}» не найден. Доступные разделы: открой + {', '.join(list(MODULE_ALIASES)[:5])}…", "action": None}
+            mod = self._best_module(m.group(1))
+            if mod is not None:
+                return {"status": "DONE", "text": f"Открываю: {mod.title}", "action": ("page", mod.id)}
+            return {"status": "UNKNOWN", "text": f"Раздел «{m.group(1)}» не найден. Доступные разделы: открой + {', '.join(list(MODULE_ALIASES)[:5])}…", "action": None}
 
         # покажи загрузку <метрика>
         m = re.match(r"^покажи\s+(?:загрузку|статус|состояние)?\s*(.+)$", q)

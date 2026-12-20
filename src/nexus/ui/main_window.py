@@ -216,6 +216,17 @@ class MainWindow(QMainWindow):
             self._restore()
             self.show_page(val)
         elif kind == "launch_app":
+            name = f"#{val}"
+            try:
+                rows = self.ctx.db.query("SELECT name FROM applications WHERE id=?", (val,))
+                if rows:
+                    name = rows[0]["name"]
+            except Exception:
+                log.exception("failed to resolve app name for gate")
+            # PermissionGate: EXECUTE_APPLICATION is journaled even in non-interactive contexts (review fix 1)
+            if not self.ctx.permissions.request("EXECUTE_APPLICATION", f"Запуск {name}", source="ui"):
+                self.status.setText(f"Запуск {name} отклонён")
+                return
             try:
                 self.ctx.apps.launch(val)
             except Exception as e:
@@ -226,6 +237,17 @@ class MainWindow(QMainWindow):
                 pu.open_path(val)
             except Exception as e:
                 self.status.setText(f"Не удалось открыть: {e}")
+        elif kind == "search":
+            try:
+                results = global_search(self.ctx, val)
+            except Exception:
+                log.exception("palette search failed")
+                results = []
+            if results:
+                self._restore()
+                self.search_popup.show_results(results)
+            else:
+                self.status.setText(f"Ничего не найдено по запросу «{val}»")
 
     def _restore(self):
         self.showNormal(); self.activateWindow()
