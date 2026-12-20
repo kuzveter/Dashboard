@@ -109,3 +109,30 @@ def test_discover_and_register_skips_invalid_manifests(mgr, tmp_path):
     (bad / "manifest.json").write_text("{broken", encoding="utf-8")
     assert m.discover_and_register() == "зарегистрировано плагинов: 1"
     assert m._row("good") is not None and m._row("bad") is None
+
+
+def test_plugin_manager_page_flow(tmp_path, monkeypatch):
+    import nexus.ui.pages.plugin_manager_page as pmp
+    monkeypatch.setattr(pmp, "info", lambda *a, **k: None)
+    monkeypatch.setattr(pmp, "error", lambda *a, **k: None)
+    monkeypatch.setattr(pmp, "confirm", lambda *a, **k: True)
+    from PySide6.QtWidgets import QApplication
+
+    from nexus.ui.pages.plugin_manager_page import PluginManagerPage
+
+    ctx = Ctx(tmp_path)
+    m = PluginManager(ctx, plugins_dir=tmp_path / "plugins")
+    ctx.plugins = m
+    make_plugin(tmp_path / "plugins", pid="pageplug")
+    QApplication.instance() or QApplication([])
+    page = PluginManagerPage(ctx)
+    assert page.table.rowCount() == 0
+    page.scan()
+    assert page.table.rowCount() == 1
+    page.table.selectRow(0)
+    page.activate()
+    assert m.loaded.get("pageplug") is not None and m.status()[0]["state"] == "active"
+    assert m.granted_permissions(m._row("pageplug")["id"]) == ["WRITE_FILES"]
+    page.deactivate()
+    assert "pageplug" not in m.loaded and m.status()[0]["state"] == "registered"
+    ctx.db.close()

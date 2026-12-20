@@ -24,6 +24,7 @@ MODULES: list[ModuleInfo] = [
     ModuleInfo("backup_center", "Backup Center", 12, "Профили резервного копирования и восстановление", True),
     ModuleInfo("automation_center", "Automation Center", 13, "Сценарии автоматизации", True),
     ModuleInfo("notifications", "Notifications", 9, "Центр уведомлений"),
+    ModuleInfo("plugin_manager", "Plugin Manager", 14, "Подключаемые модули и их разрешения", True),
     ModuleInfo("settings", "Settings & Security", 1, "Тема, приватность, данные, журнал действий", True),
 ]
 
