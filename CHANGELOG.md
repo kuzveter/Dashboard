@@ -10,6 +10,14 @@
 - **NEXUS CONTROL v1** (спека 3.0 §6.18): `core/control.py` — CommandRouter со строгим allowlist («открой <раздел>», «покажи загрузку CPU/RAM/GPU», «запусти <программа>», «найди <запрос>», «ошибки за сегодня»); без subprocess и LLM; произвольный текст — честный UNKNOWN, ничего не выполняется; каждая команда журналируется. Fallback палитры: «Выполнить: …».
 - **Миграция БД 4**: таблица command_history (+индекс по ts).
 
+### Добавления (NEXUS MEMORY, инкремент 2)
+
+- **NEXUS MEMORY** (спека 3.0 §6.17): локальная база знаний — заметки, авто-записи приложений/проектов/AI-моделей (source='auto', идемпотентный sync по ref), теги, связи, история изменений. `modules/nexus_memory/`: store.py (KnowledgeStore), indexer.py (FileIndexer), sync.py.
+- **Индексация файлов по метаданным**: только явно добавленные пользователем каталоги; содержимое файлов не читается вовсе; стандартные исключения (.git, .venv, __pycache__, node_modules, dist, build, .idea, .vscode); скан отменяемый, батчевый; честные статусы (отсутствующий каталог → FileNotFoundError, отключённый → отказ).
+- **Миграция БД 6? — нет, 5**: knowledge_items/knowledge_tags/knowledge_item_tags/knowledge_links/knowledge_changes/indexed_locations/knowledge_files (SCHEMA_VERSION=5).
+- **Страница Nexus Memory**: вкладка «Знания» (поиск, фильтр типов, заметки, теги, связи, история, удаление), вкладка «Индексация» (добавить/включить-отключить/удалить каталог, пересканировать с отменой, поиск по имени файла, экспорт JSON, очистка базы). Всё через ctx.workers — GUI не блокируется.
+- **Интеграции**: global_search («Знание», «Файл (индекс)»), Command Router («что ты знаешь про X», «открой базу знаний»), Command Palette (open:nexus_memory).
+
 ### Изменено
 
 - requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.

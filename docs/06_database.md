@@ -37,3 +37,8 @@ SQLite (WAL, foreign_keys=ON, RLock для многопоточного дост
   мониторинга; лимиты настраиваются в Settings (history_days, history_limit_mb).
 - Большие бинарные файлы в SQLite не хранятся (архивы — файлы на диске, пути и чек-суммы — в БД).
 - Пакетная запись метрик — батчи в store.add; WAL-режим.
+
+
+## Миграция 5 — NEXUS MEMORY (2026-12-20)
+
+knowledge_items (kind: note/app/project/ai_model/error/fix/indexed_file; ref — обратная ссылка на каталог, source: user/auto), knowledge_tags + knowledge_item_tags, knowledge_links (related, запрет self-link на уровне store), knowledge_changes (история изменений), indexed_locations (UNIQUE path, enabled, files, indexed_at), knowledge_files (UNIQUE path, метаданные: name/ext/size_bytes/mtime; FK каскад на удаление каталога). SCHEMA_VERSION=5.
