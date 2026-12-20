@@ -53,6 +53,10 @@ class AppContext:
         self.db.log_activity("startup", "ok", "app")
         self._closed = False
 
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
     def _log_app_error(self, payload) -> None:
         self.notifier.add("app_error", "Ошибка приложения", str(payload), dedupe_key=f"err:{payload}", cooldown_s=300)
 

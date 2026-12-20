@@ -163,6 +163,8 @@ class MainWindow(QMainWindow):
             pass
 
     def _on_sample(self, s):
+        if self.ctx.closed:
+            return  # context shut down (e.g. window closed while a leaked sample was queued)
         n = self.ctx.notifier.unread()
         self.bell.setText(f"🔔 {n}")
         crit = any(f.severity == "critical" for f in self.ctx.monitor.findings.values())

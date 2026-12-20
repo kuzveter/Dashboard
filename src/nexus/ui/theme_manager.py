@@ -33,6 +33,8 @@ QPushButton#navBtn {{ text-align: left; border: none; border-radius: 6px; paddin
 QPushButton#navBtn:hover {{ background: {t['surface']}; }}
 QPushButton#navBtn:checked {{ background: {t['surface']}; border-left: 3px solid {accent}; }}
 QLineEdit, QComboBox, QSpinBox, QTableWidget, QPlainTextEdit {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 6px; padding: 4px; }}
+QDialog {{ background: {t['bg']}; color: {t['text']}; }}
+QListWidget {{ background: {t['surface']}; border: 1px solid {t['border']}; border-radius: 6px; }}
 QLineEdit:focus {{ border-color: {accent}; }}
 QHeaderView::section {{ background: {t['panel']}; border: none; padding: 4px; }}
 QCheckBox::indicator {{ width: 14px; height: 14px; border: 1px solid {t['muted']}; border-radius: 3px; background: {t['surface']}; }}
