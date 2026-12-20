@@ -29,6 +29,7 @@ MODULE_ALIASES: dict[str, str] = {
     "plugin_manager": "плагины плагин расширения",
     "settings": "настройки настройки параметры",
     "nexus_memory": "базу знаний база знаний память знания заметки",
+    "storage_intelligence": "хранилище место диски большие файлы дубликаты дубля",
 }
 
 _METRIC_WORDS = {"cpu": "cpu", "процессор": "cpu", "про": "cpu", "ram": "ram", "память": "ram",
@@ -114,6 +115,10 @@ class CommandRouter:
             if exact:
                 return {"status": "DONE", "text": f"Запускаю «{exact['name']}»", "action": ("launch_app", exact["id"])}
             return {"status": "UNKNOWN", "text": f"Программа «{name}» не найдена в каталоге.", "action": None}
+
+        # найди большие файлы — хитрый алиас на Storage Intelligence
+        if re.match(r"^(?:найди|покажи)\s+большие\s+файлы", q):
+            return {"status": "DONE", "text": "Открываю Storage Intelligence — большие файлы.", "action": ("page", "storage_intelligence")}
 
         # найди <q> — глобальный поиск
         m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)
