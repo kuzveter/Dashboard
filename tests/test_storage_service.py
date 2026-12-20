@@ -62,3 +62,36 @@ def test_missing_directory_is_honest(mini_ctx, tmp_path):
         s.dir_sizes(str(tmp_path / "gone"))
     with pytest.raises(FileNotFoundError):
         s.large_files(str(tmp_path / "gone"))
+
+
+def test_duplicates_groups_and_progress(mini_ctx, tmp_path):
+    s = Scanner()
+    root = tmp_path / "dup"
+    (root / "one").mkdir(parents=True); (root / "two").mkdir()
+    (root / "one" / "a.bin").write_bytes(b"same-content-123")
+    (root / "two" / "b.bin").write_bytes(b"same-content-123")
+    (root / "unique.bin").write_bytes(b"different!")
+    (root / "empty.bin").write_bytes(b"")
+    progress = []
+    res = s.find_duplicates(str(root), on_progress=lambda n: progress.append(n))
+    assert len(res["groups"]) == 1 and len(res["groups"][0]) == 2
+    paths = sorted(g["path"] for g in res["groups"][0])
+    assert paths[0].endswith("a.bin") and paths[1].endswith("b.bin")
+    assert res["cancelled"] is False
+    assert progress and progress[-1] >= 3          # уникальный+2 кандидата+прочее
+    assert res["wasted_bytes"] == 16
+
+
+def test_duplicates_cancelled(mini_ctx, tmp_path):
+    s = Scanner()
+    root = tmp_path / "dup2"
+    root.mkdir(); (root / "f.bin").write_bytes(b"x" * 10)
+    cancel = threading.Event(); cancel.set()
+    res = s.find_duplicates(str(root), cancel=cancel)
+    assert res["cancelled"] is True and res["groups"] == []
+
+
+def test_duplicates_missing_dir(mini_ctx, tmp_path):
+    s = Scanner()
+    with pytest.raises(FileNotFoundError):
+        s.find_duplicates(str(tmp_path / "gone"))
