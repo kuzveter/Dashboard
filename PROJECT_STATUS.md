@@ -6,8 +6,8 @@
 
 ## Текущий этап
 
-STAGE 1 — CORE FOUNDATION 2.0 → **DONE** (миграция 3, scheduler, service_manager, plugin_manager,
-PermissionGate, адаптерные фасады, wiring в AppContext). Следующий: STAGE 11 — HARDWARE CENTER.
+STAGE 11 — HARDWARE CENTER → **DONE** (adapters/hardware + CIM-кеш, service+store, страница,
+тесты test_hardware.py, модуль в навигации). Следующий: STAGE 12 — BACKUP CENTER.
 
 ## Завершённые этапы (унаследовано из 1.0, проверено тестами)
 

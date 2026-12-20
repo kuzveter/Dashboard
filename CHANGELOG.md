@@ -7,6 +7,8 @@
 - Спецификация Release 2.0 сохранена: `FINAL MASTER DEVELOPMENT PROMPT 2.0.md`.
 - STAGE 1 (ядро 2.0): `core/migrations.py` — миграция 3 (hardware_devices, backup_profiles, backup_history, automation_profiles, automation_actions, plugins, plugin_permissions); `core/scheduler.py` — персистентный планировщик задач через WorkerPool; `core/service_manager.py` — реестр сервисов с жизненным циклом; `core/plugin_manager.py` — реальная система плагинов (discovery→validation→registration→activation, default-deny разрешения); `core/permissions.py` — PermissionGate (10 категорий, журналирование); фасады адаптеров cpu/memory/storage/network/ai_engines; интеграция в AppContext (services.start_all при запуске, stop_all при завершении).
 
+- STAGE 11 (MODULE 10 — HARDWARE CENTER): `adapters/hardware/queries.py` — реальные источники (реестр BIOS/платы, ctypes EnumDisplayDevices, PowerShell Get-CimInstance с 10-минутным кешем, pycaw); `modules/hardware_center` — snapshot + аудит-хранилище hardware_devices; страница с карточками, таблицами и историей снимков; тесты `tests/test_hardware.py`.
+
 ### Исправления
 
 - NEX-1: платформозависимый тест детекции AI-инструментов падал на Windows (unix-фейк не исполнялся) — теперь `.bat`-фейк и `os.pathsep`. Детектор не менялся.
