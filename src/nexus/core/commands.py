@@ -16,16 +16,37 @@ class Command:
     title: str
     category: str
     handler: Callable  # (ctx, window) -> action tuple ("page"|"launch_app"|"open_path"|"theme_toggle", value)
+    keywords: str = ""  # search aliases (russian words users type)
+
+
+# Russian search aliases for module commands (palette is a russian-UI product)
+MODULE_KEYWORDS: dict[str, str] = {
+    "command_center": "главная сводка командный центр home",
+    "system_monitor": "монитор мониторинг система загрузка процесс температура",
+    "application_hub": "программы приложения каталог запуск программы установленные",
+    "project_station": "проекты проект станция git",
+    "ai_center": "ии нейросети модели llm оллама",
+    "file_commander": "файлы файлы папки проводник поиск",
+    "windows_control": "windows управление автозагрузка службы питание звук",
+    "digital_analytics": "аналитика статистика запуски отчеты",
+    "system_intelligence": "диагностика интеллект проблемы рекомендации",
+    "hardware_center": "оборудование железо процессор видеокарта память диски",
+    "backup_center": "бэкап резервная копия backup восстановление",
+    "automation_center": "автоматизация сценарии автоматизации",
+    "notifications": "уведомления оповещения колокольчик",
+    "plugin_manager": "плагины расширения модули",
+    "settings": "настройки параметры тема приватность",
+}
 
 
 class CommandRegistry:
     def __init__(self):
         self._commands: dict[str, Command] = {}
 
-    def register(self, command_id: str, title: str, category: str, handler: Callable) -> None:
+    def register(self, command_id: str, title: str, category: str, handler: Callable, keywords: str = "") -> None:
         if command_id in self._commands:
             log.warning("command id %s already registered; overwriting", command_id)
-        self._commands[command_id] = Command(command_id, title, category, handler)
+        self._commands[command_id] = Command(command_id, title, category, handler, keywords=keywords)
 
     def all(self) -> list[Command]:
         return list(self._commands.values())
@@ -46,7 +67,8 @@ def build_default_registry(ctx, window) -> CommandRegistry:
     r = CommandRegistry()
     for m in MODULES:
         r.register(f"open:{m.id}", f"Открыть: {m.title}", "Разделы",
-                   lambda ctx_, window_, module_id=m.id: ("page", module_id))
+                   lambda ctx_, window_, module_id=m.id: ("page", module_id),
+                   keywords=MODULE_KEYWORDS.get(m.id, ""))
     r.register("theme_toggle", "Переключить тему (dark/light)", "Система", _theme_toggle_handler)
     r.register("show_notifications", "Открыть Центр уведомлений", "Система",
                lambda ctx, window: ("page", "notifications"))
