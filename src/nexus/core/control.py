@@ -28,6 +28,7 @@ MODULE_ALIASES: dict[str, str] = {
     "notifications": "уведомления оповещения колокольчик",
     "plugin_manager": "плагины плагин расширения",
     "settings": "настройки настройки параметры",
+    "nexus_memory": "базу знаний база знаний память знания заметки",
 }
 
 _METRIC_WORDS = {"cpu": "cpu", "процессор": "cpu", "про": "cpu", "ram": "ram", "память": "ram",
@@ -118,6 +119,23 @@ class CommandRouter:
         m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)
         if m:
             return {"status": "DONE", "text": f"Ищу: {m.group(1)}", "action": ("search", m.group(1))}
+
+        # что ты знаешь про <q> — поиск по базе знаний (спека §6.17)
+        m = re.match(r"^(?:что ты знаешь про|что известно про|база знаний)\s+(.+)$", q)
+        if m:
+            from nexus.modules.nexus_memory.store import KnowledgeStore
+            from nexus.modules.nexus_memory.indexer import FileIndexer
+            needle = m.group(1).strip()
+            try:
+                hits = KnowledgeStore(self.ctx.db).items(search=needle, limit=10)
+                files = FileIndexer(self.ctx.db).search_files(needle, limit=10)
+            except Exception as e:
+                return {"status": "FAILED", "text": f"База знаний недоступна: {e}", "action": None}
+            if hits or files:
+                return {"status": "DONE",
+                        "text": f"По «{needle}»: в базе знаний {len(hits)} записей, в индексе файлов {len(files)}.",
+                        "action": ("page", "nexus_memory")}
+            return {"status": "DONE", "text": f"В базе знаний ничего не нашёл по «{needle}». Добавьте заметку в Nexus Memory.", "action": None}
 
         # ошибки за сегодня
         if "ошибк" in q or "ошибк" in q:

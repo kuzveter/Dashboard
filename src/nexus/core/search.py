@@ -57,4 +57,16 @@ def global_search(ctx, query: str, limit: int = 40) -> list[dict]:
                 add("Настройка", k, str(v), ("page", "settings"))
     except Exception:
         pass
+    try:
+        from nexus.modules.nexus_memory.store import KnowledgeStore
+        for row in KnowledgeStore(ctx.db).items(search=q, limit=5):
+            add("Знание", row["title"], row.get("path") or "", ("page", "nexus_memory"))
+    except Exception:
+        pass
+    try:
+        from nexus.modules.nexus_memory.indexer import FileIndexer
+        for row in FileIndexer(ctx.db).search_files(q, limit=5):
+            add("Файл (индекс)", row["name"], row["path"], ("open_path", row["path"]))
+    except Exception:
+        pass
     return out[:limit]
