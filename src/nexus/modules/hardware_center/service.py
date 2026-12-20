@@ -25,6 +25,7 @@ def snapshot() -> dict:
         "audio": hq.audio_endpoints(),
         "printers": hq.printers(),
         "network": interfaces(),
+        "smart": hq.smart_status(),
     }
 
 
@@ -46,7 +47,7 @@ class HardwareStore:
         groups = (("cpu", [snap["cpu"]]), ("gpu", snap["gpu"]["gpus"]), ("memory_module", snap["memory_modules"]),
                   ("disk_drive", snap["disk_drives"]), ("volume", snap["volumes"]), ("board", [snap["board"]]),
                   ("monitor", snap["monitors"]), ("audio", snap["audio"] or []), ("printer", snap["printers"]),
-                  ("network", snap["network"]))
+                  ("network", snap["network"]), ("smart", snap.get("smart") or []))
         for kind, items in groups:
             for it in items:
                 self.db.execute("INSERT INTO hardware_devices(ts,kind,name,details) VALUES(?,?,?,?)",

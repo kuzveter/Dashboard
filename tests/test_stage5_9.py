@@ -14,6 +14,7 @@ from nexus.core.config import Config
 from nexus.core.database import Database
 from nexus.modules.ai_center import detector
 from nexus.modules.ai_center.store import AiStore
+from nexus.modules.application_hub import discovery as disc
 from nexus.modules.digital_analytics import reports
 from nexus.modules.file_commander import service as fc
 
@@ -149,3 +150,55 @@ def test_reports_and_exports(tmp_path):
     assert j["rows"][0] == ["G", 2] and j["source"]
     reports.clear_history(db); assert reports.top_apps(db, rng)["rows"] == []
     assert reports.load_dynamics(db, rng)["rows"] == []
+
+
+# ---------- Application Hub fixes (NEX-2 lnk, NEX-3 uwp launch)
+def test_dedupe_keeps_same_name_different_identifiers():
+    apps = [disc.FoundApp("Telegram", None, "uwp", "uwp:TelegramM!App"),
+            disc.FoundApp("Telegram", "C:/apps/telegram.exe", "registry", "reg:t1")]
+    out = disc.dedupe(apps)
+    assert len(out) == 2 and {a.identifier for a in out} == {"uwp:TelegramM!App", "reg:t1"}
+
+
+def test_dedupe_merges_shortcut_without_identifier():
+    apps = [disc.FoundApp("Ollama", None, "registry", "reg:o"),
+            disc.FoundApp("Ollama", "C:/lnk/Ollama.lnk", "desktop")]
+    out = disc.dedupe(apps)
+    assert len(out) == 1 and out[0].path == "C:/lnk/Ollama.lnk" and "desktop" in out[0].source
+
+
+def test_from_shortcuts_resolves_lnk_targets(tmp_path):
+    lnk = tmp_path / "MyApp.lnk"; lnk.write_bytes(b"LNK")
+    real = tmp_path / "MyApp.exe"; real.write_bytes(b"MZ")
+    out = disc.from_shortcuts([tmp_path], "user-dir", lnk_targets={str(lnk): str(real)})
+    norm = disc.normalize_path(str(real))
+    assert any(a.path == norm for a in out)   # resolved lnk carries the real exe path (NEX-2)
+    assert any(a.path == str(real) for a in out)  # the raw .exe file is collected as its own entry
+    out2 = disc.from_shortcuts([tmp_path], "user-dir", lnk_targets={})
+    assert any(a.path == str(lnk) for a in out2)  # unresolved lnk keeps its own path
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="COM WScript.Shell")
+def test_resolve_lnk_dirs_real(tmp_path):
+    import subprocess
+    exe = tmp_path / "target.exe"; exe.write_bytes(b"MZ")
+    lnk = tmp_path / "link.lnk"
+    ps = f"$sh = New-Object -ComObject WScript.Shell; $s = $sh.CreateShortcut('{lnk}'); $s.TargetPath = '{exe}'; $s.Save()"
+    subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=30, creationflags=0x08000000)
+    targets = disc.resolve_lnk_dirs([tmp_path])
+    assert targets.get(str(lnk)) == str(exe)
+
+
+def test_uwp_launch_by_aumid(tmp_path, monkeypatch):
+    import nexus.modules.application_hub.store as store_mod
+    from nexus.modules.application_hub.store import AppStore
+    db = Database(tmp_path / "n.db"); cfg = Config(tmp_path / "c.json")
+    st = AppStore(db, cfg)
+    db.execute("INSERT INTO applications(name,source,identifier,discovered_at) "
+               "VALUES('Calc','uwp','uwp:Microsoft.Calc_8wekyb3d8bbwe!App','2026-01-01')")
+    aid = db.query("SELECT id FROM applications")[0]["id"]
+    launched = []
+    monkeypatch.setattr(store_mod.pu, "launch", lambda p: launched.append(p))
+    assert st.launch(aid) == "Calc"
+    assert launched == ["shell:AppsFolder\\Microsoft.Calc_8wekyb3d8bbwe!App"]
+    assert db.query("SELECT COUNT(*) c FROM application_launches")[0]["c"] == 1

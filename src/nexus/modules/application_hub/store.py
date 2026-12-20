@@ -87,6 +87,14 @@ class AppStore:
         if not r:
             raise KeyError(app_id)
         a = r[0]
+        ident = a["identifier"] or ""
+        if ident.startswith("uwp:") and "!" in ident:
+            # UWP/MSIX: no exe path; launch via shell:AppsFolder AUMID (NEX-3)
+            pu.launch(f"shell:AppsFolder\\{ident[4:]}")
+            if self.config.get("launch_history_enabled") and self.config.get("analytics_enabled"):
+                self.db.execute("INSERT INTO application_launches(application_id,launched_at) VALUES(?,?)", (app_id, now()))
+            self.db.log_activity(f"launch {a['name']}", "ok", source)
+            return a["name"]
         if not a["path"] or not os.path.exists(a["path"]):
             self.db.execute("UPDATE applications SET available=0 WHERE id=?", (app_id,)) if a["path"] else None
             raise pu.Unavailable("Для этой записи нет запускаемого пути (UWP/реестр без пути) или файл отсутствует")

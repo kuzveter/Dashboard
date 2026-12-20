@@ -1,8 +1,8 @@
 import copy
 from datetime import datetime
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel, QPushButton,
-                               QScrollArea, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel,
+                               QListWidget, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from nexus.adapters import windows as win
 from nexus.adapters import platform_utils as pu
@@ -63,13 +63,25 @@ class CustomizeDialog(QDialog):
         while self.v.count():
             w = self.v.takeAt(0).widget()
             if w: w.deleteLater()
+        hint = QLabel("Порядок виджетов: перетащите мышью (или кнопками ↓↑)")
+        self.v.addWidget(hint)
+        self.order = QListWidget()
+        self.order.setDragDropMode(QAbstractItemView.InternalMove)
+        for it in self.layout_data:
+            self.order.addItem(WIDGETS[it["id"]])
+        self.order.model().rowsMoved.connect(self._reorder)
+        self.v.addWidget(self.order)
+        btns = QHBoxLayout()
+        up, dn = QPushButton("↓ выше"), QPushButton("↑ ниже")
+        up.clicked.connect(lambda: self.move(self.order.currentRow(), -1))
+        dn.clicked.connect(lambda: self.move(self.order.currentRow(), 1))
+        btns.addWidget(up); btns.addWidget(dn); btns.addStretch(1)
+        bw = QWidget(); bw.setLayout(btns); self.v.addWidget(bw)
         host = QWidget(); g = QGridLayout(host)
         for i, it in enumerate(self.layout_data):
             cb = QCheckBox(WIDGETS[it["id"]]); cb.setChecked(it["visible"]); cb.toggled.connect(lambda v, it=it: it.update(visible=v)); g.addWidget(cb, i, 0)
             sp = QComboBox(); sp.addItems(["1 колонка", "2 колонки"]); sp.setCurrentIndex(it["span"] - 1); sp.currentIndexChanged.connect(lambda ix, it=it: it.update(span=ix + 1)); g.addWidget(sp, i, 1)
-            up, dn = QPushButton("↑"), QPushButton("↓"); up.clicked.connect(lambda _=False, i=i: self.move(i, -1)); dn.clicked.connect(lambda _=False, i=i: self.move(i, 1))
-            g.addWidget(up, i, 2); g.addWidget(dn, i, 3)
-            col = 4
+            col = 2
             for key, label, _v in self.all_rows.get(it["id"], []):
                 if key in ("wait", "none", "na"): continue
                 rb = QCheckBox(label[:18]); rb.setChecked(f"{it['id']}.{key}" not in self.hidden)
@@ -77,6 +89,14 @@ class CustomizeDialog(QDialog):
         self.v.addWidget(host)
         reset = QPushButton("Восстановить стандартную компоновку"); reset.clicked.connect(self.reset); self.v.addWidget(reset)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel); bb.accepted.connect(self.accept); bb.rejected.connect(self.reject); self.v.addWidget(bb)
+
+    def _reorder(self, *args):
+        """Drag&drop in the order list (NEX-5): sync layout_data to the new visual order."""
+        inv = {WIDGETS[it["id"]]: it for it in self.layout_data}
+        titles = [self.order.item(i).text() for i in range(self.order.count())]
+        if len(titles) == len(self.layout_data) and all(t in inv for t in titles):
+            self.layout_data = [inv[t] for t in titles]
+        self.build()
 
     def move(self, i, d):
         j = i + d

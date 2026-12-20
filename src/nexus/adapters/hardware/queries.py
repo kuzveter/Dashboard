@@ -28,13 +28,14 @@ def _ps(script: str) -> str | None:
         return None
 
 
-def cim(class_name: str, props: list[str]) -> list[dict]:
+def cim(class_name: str, props: list[str], namespace: str | None = None) -> list[dict]:
     """Query a local WMI/CIM class; cached for 10 minutes to avoid repeated process spawns."""
-    key = f"{class_name}:{','.join(props)}"
+    key = f"{namespace or 'root/cimv2'}:{class_name}:{','.join(props)}"
     hit = _CIM_CACHE.get(key)
     if hit and time.monotonic() - hit[0] < _CIM_TTL_S:
         return hit[1]
-    script = (f"Get-CimInstance -ClassName {class_name} | Select-Object -Property {','.join(props)} | "
+    ns = f"-Namespace {namespace} " if namespace else ""
+    script = (f"Get-CimInstance {ns}-ClassName {class_name} | Select-Object -Property {','.join(props)} | "
               "ConvertTo-Json -Compress -Depth 2")
     raw = _ps(script)
     data: list = []
@@ -147,3 +148,15 @@ def audio_endpoints() -> list[dict] | None:
     except Exception as e:
         log.warning("audio enumeration failed: %s", e)
         return None
+
+
+def smart_status() -> list[dict] | None:
+    """SMART failure-predict status via root\\wmi MSStorageDriver_FailurePredictStatus.
+    Returns None when the source is unavailable (often requires admin rights) — the UI then
+    shows UNKNOWN instead of inventing data (NEX-6)."""
+    rows = cim("MSStorageDriver_FailurePredictStatus", ["InstanceName", "PredictFailure", "Reason"],
+               namespace="root\\wmi")
+    if not rows:
+        return None
+    return [{"device": r.get("InstanceName"), "predict_failure": bool(r.get("PredictFailure")),
+             "reason": r.get("Reason")} for r in rows]

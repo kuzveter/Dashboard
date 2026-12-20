@@ -40,10 +40,15 @@ def test_monitors_and_audio_types():
     assert audio is None or isinstance(audio, list)
 
 
+def test_smart_status_structure():
+    s = hq.smart_status()  # None when root\wmi is not accessible (no admin) — honest UNKNOWN (NEX-6)
+    assert s is None or (isinstance(s, list) and all({"device", "predict_failure", "reason"} <= set(x) for x in s))
+
+
 def test_snapshot_has_all_sections():
     s = snapshot()
     assert {"cpu", "gpu", "ram", "memory_modules", "volumes", "disk_drives",
-            "board", "monitors", "audio", "printers", "network"} <= set(s)
+            "board", "monitors", "audio", "printers", "network", "smart"} <= set(s)
     assert s["cpu"]["arch"]
     assert "available" in s["gpu"]
     if sys.platform == "win32":

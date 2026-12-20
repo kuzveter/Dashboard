@@ -138,7 +138,12 @@ class HardwareCenterPage(BasePage):
         dlines += [f"Аудио: {a.get('name')}" for a in (snap["audio"] or [])] or ["Аудио: UNKNOWN (pycaw недоступен)"]
         dlines += [f"Принтер: {p.get('name')}" + (" (по умолчанию)" if p.get("default") else "") + (" (офлайн)" if p.get("offline") else "") for p in snap["printers"]]
         dlines += [f"Сеть: {i.get('name')} — IP {i.get('ip') or '—'} · {'подключено' if i.get('up') else 'отключено'}" for i in snap["network"]]
-        dlines.append("SMART: UNKNOWN (безопасный источник данных отсутствует, см. KNOWN_ISSUES NEX-6)")
+        smart = snap.get("smart")
+        if smart:
+            dlines += [f"SMART {s.get('device') or '?'}: {'ПРЕДСКАЗАН ОТКАЗ (reason ' + str(s.get('reason')) + ')' if s.get('predict_failure') else 'ok'}"
+                       for s in smart]
+        else:
+            dlines.append("SMART: UNKNOWN (источник root\\wmi недоступен, обычно нужны права администратора — NEX-6)")
         self._set_lines(self.devices_lay, dlines)
 
         from datetime import datetime

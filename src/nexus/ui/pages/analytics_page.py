@@ -1,6 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime, time as dtime, timedelta
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QLabel
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDateEdit, QFileDialog, QLabel
 
 from nexus.modules.digital_analytics import reports
 from nexus.ui.components.chart import LineChart
@@ -10,7 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout
 
 REPORTS = {"ТОП-20 приложений": ("top_apps", reports.top_apps), "По категориям": ("category", reports.by_category), "Активность по часам": ("hour", reports.by_hour),
            "Активность по дням": ("day", reports.by_day), "История запусков": ("history", reports.history), "Нагрузка CPU": ("load", reports.load_dynamics)}
-PERIODS = {"День": "day", "Неделя": "week", "Месяц": "month", "Квартал": "quarter"}
+PERIODS = {"День": "day", "Неделя": "week", "Месяц": "month", "Квартал": "quarter", "Пользовательский": "custom"}
 
 
 class AnalyticsPage(BasePage):
@@ -21,6 +22,13 @@ class AnalyticsPage(BasePage):
         self.rep = QComboBox(); self.rep.addItems(list(REPORTS)); self.per = QComboBox(); self.per.addItems(list(PERIODS))
         self.rep.currentIndexChanged.connect(self.load); self.per.currentIndexChanged.connect(self.load)
         row.addWidget(self.rep); row.addWidget(self.per)
+        self.d_from = QDateEdit(); self.d_from.setCalendarPopup(True)
+        self.d_to = QDateEdit(); self.d_to.setCalendarPopup(True)
+        self.d_from.setDate(QDate.currentDate().addDays(-7)); self.d_to.setDate(QDate.currentDate())
+        self.d_from.dateChanged.connect(self.load); self.d_to.dateChanged.connect(self.load)
+        self.d_from.setVisible(False); self.d_to.setVisible(False)
+        row.addWidget(QLabel("с")); row.addWidget(self.d_from)
+        row.addWidget(QLabel("по")); row.addWidget(self.d_to)
         self.layout_.addLayout(row)
         self.table = make_table(["Ключ", "Значение"]); self.layout_.addWidget(self.table, 1)
         self.chart = LineChart(); self.chart.setMaximumHeight(180); self.layout_.addWidget(self.chart)
@@ -30,7 +38,15 @@ class AnalyticsPage(BasePage):
         self.layout_.addLayout(button_row(("Экспорт CSV", lambda: self.export("csv")), ("Экспорт JSON", lambda: self.export("json")), ("Очистить историю…", self.clear)))
         self.load()
 
-    def _rng(self): return reports.period_range(PERIODS[self.per.currentText()])
+    def _rng(self):
+        kind = PERIODS[self.per.currentText()]
+        if kind == "custom":
+            self.d_from.setVisible(True); self.d_to.setVisible(True)
+            s = datetime.combine(date.fromisoformat(self.d_from.date().toString("yyyy-MM-dd")), dtime.min)
+            e = datetime.combine(date.fromisoformat(self.d_to.date().toString("yyyy-MM-dd")), dtime.max)
+            return reports.period_range("custom", s, e)
+        self.d_from.setVisible(False); self.d_to.setVisible(False)
+        return reports.period_range(kind)
 
     def load(self, *_):
         kind, fn = REPORTS[self.rep.currentText()]

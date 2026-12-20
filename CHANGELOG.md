@@ -27,6 +27,12 @@
 
 - Зафиксированы технические решения 2.0: графики — собственный компонент (pyqtgraph не добавляется), Windows API — ctypes (pywin32 не добавляется), WMI/CIM через PowerShell как дополнительный источник данных оборудования.
 
+- Исправление NEX-2: разрешение .lnk в целевой .exe (один батч WScript.Shell COM), дедупликация по реальному пути исполняемого файла, identifier-aware дедупликация (одинаковое имя ≠ одна программа).
+- Исправление NEX-3: UWP-запуск — from_uwp строит полный AUMID, AppStore.launch открывает `shell:AppsFolder\<AUMID>`; UWP-запуски попадают в историю.
+- Исправление NEX-4: в Digital Analytics период «Пользовательский» с выбором дат (календарь), диапазон идёт в `period_range("custom", ...)`.
+- Исправление NEX-5: перетаскивание виджетов (drag&drop) в диалоге настройки Command Center + кнопки ↓↑.
+- Частичное исправление NEX-6: предиктор отказа SMART через root\wmi MSStorageDriver_FailurePredictStatus; при недоступности — честный UNKNOWN в Hardware Center.
+
 ### Известные проблемы
 
 - NEX-1 исправлен; NEX-2…NEX-6 открыты — см. `KNOWN_ISSUES.md`.
