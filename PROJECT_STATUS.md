@@ -6,9 +6,9 @@
 
 ## Текущий этап
 
-STAGE 12 — BACKUP CENTER → **DONE** (ZIP-движок с sha256/testzip, защита от path traversal,
-восстановление без перезаписи без подтверждения, расписание через scheduler, страница, тесты).
-Следующий: STAGE 13 — AUTOMATION CENTER.
+STAGE 13 — AUTOMATION CENTER → **DONE** (белый список из 8 типов действий, движок с журналированием,
+триггеры manual/interval/daily/login через scheduler, конструктор сценариев, тесты).
+Следующий: STAGE 14 — PLUGIN MANAGER UI.
 
 ## Завершённые этапы (унаследовано из 1.0, проверено тестами)
 

@@ -11,6 +11,8 @@
 
 - STAGE 12 (MODULE 11 — BACKUP CENTER): `modules/backup_center/service.py` — профили (sources/dest/расписание), ZIP-архивация с исключением .venv/__pycache__/*.tmp, testzip + sha256, восстановление с запретом перезаписи без подтверждения и защитой от path traversal, планирование через core.scheduler (сервис "backup" в AppContext); страница Backup Center (профили, копия сейчас, восстановление, история); тесты `tests/test_backup.py`.
 
+- STAGE 13 (MODULE 12 — AUTOMATION CENTER): `modules/automation_center/service.py` — сценарии из белого списка действий (запуск программы, открытие папки/проекта/VS Code/терминала, запуск бэкап-профиля, уведомление, проверка нагрузки), движок с журналированием каждого шага, триггеры manual/interval/daily/login; конструктор сценариев на странице; тесты `tests/test_automation.py`.
+
 ### Исправления
 
 - NEX-1: платформозависимый тест детекции AI-инструментов падал на Windows (unix-фейк не исполнялся) — теперь `.bat`-фейк и `os.pathsep`. Детектор не менялся.

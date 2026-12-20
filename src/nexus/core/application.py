@@ -10,6 +10,7 @@ from nexus.core.scheduler import Scheduler
 from nexus.core.service_manager import ServiceManager
 from nexus.core.plugin_manager import PluginManager
 from nexus.modules.backup_center.service import register_scheduled as register_backup_schedules
+from nexus.modules.automation_center.service import register_scheduled as register_automation
 from nexus.modules.notifications.service import NotificationService
 
 log = logging.getLogger("nexus.app")
@@ -45,6 +46,7 @@ class AppContext:
         self.services.register("scheduler", start=self.scheduler.start, stop=self.scheduler.shutdown)
         self.services.register("plugins", start=self.plugins.discover_and_register)
         self.services.register("backup", start=lambda: register_backup_schedules(self))
+        self.services.register("automation", start=lambda: register_automation(self))
         self.bus.subscribe("app_error", self._log_app_error)
         if self.config.load_error:
             log.warning("config was corrupt, defaults used: %s", self.config.load_error)

@@ -22,6 +22,7 @@ MODULES: list[ModuleInfo] = [
     ModuleInfo("system_intelligence", "System Intelligence", 9, "Диагностика и тренды"),
     ModuleInfo("hardware_center", "Hardware Center", 11, "Оборудование: CPU, GPU, память, диски, плата, устройства", True),
     ModuleInfo("backup_center", "Backup Center", 12, "Профили резервного копирования и восстановление", True),
+    ModuleInfo("automation_center", "Automation Center", 13, "Сценарии автоматизации", True),
     ModuleInfo("notifications", "Notifications", 9, "Центр уведомлений"),
     ModuleInfo("settings", "Settings & Security", 1, "Тема, приватность, данные, журнал действий", True),
 ]

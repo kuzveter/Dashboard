@@ -11,6 +11,7 @@ from nexus.ui.pages.base import NotImplementedPage
 from nexus.ui.pages.ai_center_page import AiCenterPage
 from nexus.ui.pages.analytics_page import AnalyticsPage
 from nexus.ui.pages.application_hub_page import ApplicationHubPage
+from nexus.ui.pages.automation_center_page import AutomationCenterPage
 from nexus.ui.pages.backup_center_page import BackupCenterPage
 from nexus.ui.pages.command_center_page import CommandCenterPage
 from nexus.ui.pages.file_commander_page import FileCommanderPage
@@ -92,6 +93,7 @@ class MainWindow(QMainWindow):
             "system_intelligence": lambda: IntelligencePage(ctx),
             "hardware_center": lambda: HardwareCenterPage(ctx),
             "backup_center": lambda: BackupCenterPage(ctx),
+            "automation_center": lambda: AutomationCenterPage(ctx),
             "notifications": lambda: NotificationsPage(ctx),
             "settings": lambda: SettingsPage(ctx, self.apply_theme),
         }
