@@ -27,11 +27,11 @@ class KnowledgeStore:
                 (kind, title, detail, ref, path, source, now, now))
             return cur.lastrowid
 
-    def update_item(self, item_id: int, title: str | None = None, detail: str | None = None, note: str | None = None) -> None:
+    def update_item(self, item_id: int, title: str | None = None, detail: str | None = None, note: str | None = None, path: str | None = None) -> None:
         changes = []
         fields = []
         params: list = []
-        for col, val in (("title", title), ("detail", detail), ("note", note)):
+        for col, val in (("title", title), ("detail", detail), ("note", note), ("path", path)):
             if val is not None:
                 fields.append(f"{col}=?")
                 params.append(val)

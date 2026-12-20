@@ -60,16 +60,22 @@ class WorkerPool:
 
         def run():
             buf = []
-            for item in gen_factory(cancel):
-                buf.append(item)
-                if len(buf) >= batch:
+            try:
+                for item in gen_factory(cancel):
+                    buf.append(item)
+                    if len(buf) >= batch:
+                        self.relay.deliver.emit(on_batch, buf)
+                        buf = []
+                    if cancel.is_set():
+                        break
+                if buf:
                     self.relay.deliver.emit(on_batch, buf)
-                    buf = []
-                if cancel.is_set():
-                    break
-            if buf:
-                self.relay.deliver.emit(on_batch, buf)
-            return len(buf)
+                return len(buf)
+            finally:
+                try:                        # завершённые стримы не копят cancel-события (review fix 7)
+                    self._cancels.remove(cancel)
+                except ValueError:
+                    pass
         self.submit(run, on_done, on_error)
         return cancel
 

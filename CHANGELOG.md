@@ -13,8 +13,8 @@
 ### Добавления (NEXUS MEMORY, инкремент 2)
 
 - **NEXUS MEMORY** (спека 3.0 §6.17): локальная база знаний — заметки, авто-записи приложений/проектов/AI-моделей (source='auto', идемпотентный sync по ref), теги, связи, история изменений. `modules/nexus_memory/`: store.py (KnowledgeStore), indexer.py (FileIndexer), sync.py.
-- **Индексация файлов по метаданным**: только явно добавленные пользователем каталоги; содержимое файлов не читается вовсе; стандартные исключения (.git, .venv, __pycache__, node_modules, dist, build, .idea, .vscode); скан отменяемый, батчевый; честные статусы (отсутствующий каталог → FileNotFoundError, отключённый → отказ).
-- **Миграция БД 6? — нет, 5**: knowledge_items/knowledge_tags/knowledge_item_tags/knowledge_links/knowledge_changes/indexed_locations/knowledge_files (SCHEMA_VERSION=5).
+- **Индексация файлов по метаданным**: только явно добавленные пользователем каталоги; содержимое файлов не читается вовсе; стандартные исключения (.git, .venv, __pycache__, node_modules, dist, build, .idea, .vscode); скан отменяемый, батчевый, upsert-с-очисткой устаревших записей (индекс не пустеет на время перескана); отмена не подделывает время скана; повторный скан без завершённого предыдущего отклоняется; уход со страницы останавливает скан; честные статусы (отсутствующий каталог → FileNotFoundError, отключённый → отказ).
+- **Миграции БД 5–6**: knowledge_items/knowledge_tags/knowledge_item_tags/knowledge_links/knowledge_changes/indexed_locations/knowledge_files (5); пересборка knowledge_files с UNIQUE(location_id, path) — владение файлом на каталог, перекрывающиеся каталоги не крадут записи друг друга (6). SCHEMA_VERSION=6.
 - **Страница Nexus Memory**: вкладка «Знания» (поиск, фильтр типов, заметки, теги, связи, история, удаление), вкладка «Индексация» (добавить/включить-отключить/удалить каталог, пересканировать с отменой, поиск по имени файла, экспорт JSON, очистка базы). Всё через ctx.workers — GUI не блокируется.
 - **Интеграции**: global_search («Знание», «Файл (индекс)»), Command Router («что ты знаешь про X», «открой базу знаний»), Command Palette (open:nexus_memory).
 

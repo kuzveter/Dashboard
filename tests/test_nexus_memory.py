@@ -11,7 +11,7 @@ def mini_ctx(tmp_path):
 
 
 def test_migration_5_creates_knowledge_tables(mini_ctx):
-    assert mini_ctx.db.version() == 5
+    assert mini_ctx.db.version() >= 5      # schema 5 = NEXUS MEMORY; schema 6 = knowledge_files rebuild
     for table in ("knowledge_items", "knowledge_tags", "knowledge_item_tags",
                   "knowledge_links", "knowledge_changes", "indexed_locations", "knowledge_files"):
         rows = mini_ctx.db.query(f"SELECT name FROM sqlite_master WHERE type='table' AND name=?", (table,))

@@ -211,6 +211,9 @@ class NexusMemoryPage(BasePage):
         lid = self._selected_location()
         if lid is None:
             return info(self, "Индексация", "Выберите каталог.")
+        if self._scan_cancel is not None and not self._scan_cancel.is_set():
+            self.index_status.setText("Скан уже выполняется — отмените его или дождитесь завершения")
+            return
         if self._scan_cancel is not None:
             self._scan_cancel.set()
         self._last_scan: dict = {}
@@ -240,6 +243,11 @@ class NexusMemoryPage(BasePage):
     def cancel_scan(self):
         if self._scan_cancel is not None:
             self._scan_cancel.set()
+
+    def hideEvent(self, event) -> None:      # уход со страницы останавливает скан (review fix 6)
+        if self._scan_cancel is not None:
+            self._scan_cancel.set()
+        super().hideEvent(event)
 
     def search_files_ui(self):
         from PySide6.QtWidgets import QInputDialog

@@ -64,6 +64,9 @@ class FileIndexer:
             yield buf
 
     def scan(self, location_id: int, cancel: threading.Event | None = None, batch: int = 200) -> dict:
+        """Upsert-then-prune (review fix 5): existing rows stay visible during the walk;
+        rows whose files disappeared are pruned at the end; cancel keeps partial rows
+        but does NOT fake a fresh indexed_at (review fix 8)."""
         rows = self.db.query("SELECT * FROM indexed_locations WHERE id=?", (location_id,))
         if not rows:
             raise ValueError("location not found")
@@ -74,19 +77,36 @@ class FileIndexer:
         if not os.path.isdir(root):
             raise FileNotFoundError(f"Каталог больше не существует: {root}")
 
-        total = 0
-        with self.db._lock, self.db.conn:
-            self.db.conn.execute("DELETE FROM knowledge_files WHERE location_id=?", (location_id,))
+        seen: set[str] = set()
+        cancelled = False
         for buf in self._walk_batches(root, cancel, batch):
             with self.db._lock, self.db.conn:
                 self.db.conn.executemany(
                     "INSERT OR REPLACE INTO knowledge_files(location_id,path,name,ext,size_bytes,mtime) VALUES(?,?,?,?,?,?)",
                     [(location_id, p, n, e, s, m) for p, n, e, s, m in buf])
-            total += len(buf)
-        cancelled = bool(cancel is not None and cancel.is_set())
-        self.db.execute("UPDATE indexed_locations SET indexed_at=?, files=? WHERE id=?",
-                        (_now(), total, location_id))
-        return {"files": total, "cancelled": cancelled, "scanned": not cancelled}
+            seen.update(p for p, *_ in buf)
+            if cancel is not None and cancel.is_set():
+                cancelled = True
+                break
+        if cancel is not None and cancel.is_set():   # отменён до первого батча (review fix 8)
+            cancelled = True
+        if not cancelled:
+            # prune: пути, исчезнувшие с диска (владелец — этот каталог)
+            stale = [r["path"] for r in self.db.query(
+                "SELECT path FROM knowledge_files WHERE location_id=?", (location_id,)) if r["path"] not in seen]
+            with self.db._lock, self.db.conn:
+                for i in range(0, len(stale), 500):
+                    marks = ",".join("?" for _ in stale[i:i + 500])
+                    self.db.conn.execute(
+                        f"DELETE FROM knowledge_files WHERE location_id=? AND path IN ({marks})",
+                        [location_id, *stale[i:i + 500]])
+        files = self.db.query("SELECT COUNT(*) AS c FROM knowledge_files WHERE location_id=?", (location_id,))[0]["c"]
+        if not cancelled:
+            self.db.execute("UPDATE indexed_locations SET indexed_at=?, files=? WHERE id=?",
+                            (_now(), files, location_id))
+        else:
+            self.db.execute("UPDATE indexed_locations SET files=? WHERE id=?", (files, location_id))
+        return {"files": files, "cancelled": cancelled, "scanned": not cancelled}
 
     # ---- search
     def search_files(self, query: str, location_id: int | None = None, limit: int = 200) -> list[dict]:

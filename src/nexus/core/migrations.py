@@ -119,6 +119,19 @@ CREATE TABLE knowledge_files (
   size_bytes INTEGER, mtime TEXT DEFAULT '');
 CREATE INDEX idx_knowledge_files_name ON knowledge_files(name);
 """),
+    (6, """-- Review fix 4: file ownership per location — overlapping directories (parent/sub)
+-- must not steal each other's rows via global UNIQUE(path).
+CREATE TABLE knowledge_files_new (
+  id INTEGER PRIMARY KEY, location_id INTEGER NOT NULL REFERENCES indexed_locations(id) ON DELETE CASCADE,
+  path TEXT NOT NULL, name TEXT NOT NULL, ext TEXT DEFAULT '',
+  size_bytes INTEGER, mtime TEXT DEFAULT '',
+  UNIQUE(location_id, path));
+INSERT INTO knowledge_files_new(id, location_id, path, name, ext, size_bytes, mtime)
+  SELECT id, location_id, path, name, ext, size_bytes, mtime FROM knowledge_files;
+DROP TABLE knowledge_files;
+ALTER TABLE knowledge_files_new RENAME TO knowledge_files;
+CREATE INDEX idx_knowledge_files_name ON knowledge_files(name);
+"""),
 ]
 
 SCHEMA_VERSION = MIGRATIONS[-1][0]
