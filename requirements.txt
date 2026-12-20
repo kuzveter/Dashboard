@@ -1,0 +1,4 @@
+PySide6-Essentials>=6.6
+psutil>=5.9
+pycaw>=20230407; sys_platform == "win32"
+pytest>=8.0

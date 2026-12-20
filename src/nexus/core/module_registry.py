@@ -1,0 +1,32 @@
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class ModuleInfo:
+    id: str
+    title: str
+    stage: int
+    description: str
+    implemented: bool = False  # flipped only when the module is really implemented and tested
+
+
+MODULES: list[ModuleInfo] = [
+    ModuleInfo("command_center", "Command Center", 2, "Сводка состояния компьютера"),
+    ModuleInfo("system_monitor", "System Monitor", 2, "CPU, RAM, GPU, диски, сеть, процессы"),
+    ModuleInfo("application_hub", "Application Hub", 3, "Каталог установленных программ"),
+    ModuleInfo("project_station", "Project Station", 4, "Обнаружение и управление проектами"),
+    ModuleInfo("ai_center", "AI Command Center", 5, "AI-инструменты и локальные модели"),
+    ModuleInfo("file_commander", "File Commander", 6, "Навигация, поиск, закладки"),
+    ModuleInfo("windows_control", "Windows Control", 7, "Автозагрузка, службы, питание, звук"),
+    ModuleInfo("digital_analytics", "Digital Analytics", 8, "Локальная аналитика использования"),
+    ModuleInfo("system_intelligence", "System Intelligence", 9, "Диагностика и тренды"),
+    ModuleInfo("notifications", "Notifications", 9, "Центр уведомлений"),
+    ModuleInfo("settings", "Settings & Security", 1, "Тема, приватность, данные, журнал действий", True),
+]
+
+
+def get(module_id: str) -> ModuleInfo:
+    for m in MODULES:
+        if m.id == module_id:
+            return m
+    raise KeyError(module_id)
