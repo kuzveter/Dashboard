@@ -8,6 +8,6 @@ if not exist ".venv\Scripts\python.exe" (
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt pyinstaller || (pause & exit /b 1)
 ".venv\Scripts\python.exe" scripts\make_icon.py
 ".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean dashboard.spec || (echo BUILD FAILED & pause & exit /b 1)
-echo Built: dist\NexusDesk\NexusDesk.exe
+echo Built: dist\NEXUS_DESK\NEXUS_DESK.exe
 echo User data stays in %%LOCALAPPDATA%%\NexusDesk (not touched by updates).
 pause
