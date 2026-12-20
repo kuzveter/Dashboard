@@ -9,6 +9,8 @@
 
 - STAGE 11 (MODULE 10 — HARDWARE CENTER): `adapters/hardware/queries.py` — реальные источники (реестр BIOS/платы, ctypes EnumDisplayDevices, PowerShell Get-CimInstance с 10-минутным кешем, pycaw); `modules/hardware_center` — snapshot + аудит-хранилище hardware_devices; страница с карточками, таблицами и историей снимков; тесты `tests/test_hardware.py`.
 
+- STAGE 12 (MODULE 11 — BACKUP CENTER): `modules/backup_center/service.py` — профили (sources/dest/расписание), ZIP-архивация с исключением .venv/__pycache__/*.tmp, testzip + sha256, восстановление с запретом перезаписи без подтверждения и защитой от path traversal, планирование через core.scheduler (сервис "backup" в AppContext); страница Backup Center (профили, копия сейчас, восстановление, история); тесты `tests/test_backup.py`.
+
 ### Исправления
 
 - NEX-1: платформозависимый тест детекции AI-инструментов падал на Windows (unix-фейк не исполнялся) — теперь `.bat`-фейк и `os.pathsep`. Детектор не менялся.

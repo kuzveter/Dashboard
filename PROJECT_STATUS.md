@@ -6,8 +6,9 @@
 
 ## Текущий этап
 
-STAGE 11 — HARDWARE CENTER → **DONE** (adapters/hardware + CIM-кеш, service+store, страница,
-тесты test_hardware.py, модуль в навигации). Следующий: STAGE 12 — BACKUP CENTER.
+STAGE 12 — BACKUP CENTER → **DONE** (ZIP-движок с sha256/testzip, защита от path traversal,
+восстановление без перезаписи без подтверждения, расписание через scheduler, страница, тесты).
+Следующий: STAGE 13 — AUTOMATION CENTER.
 
 ## Завершённые этапы (унаследовано из 1.0, проверено тестами)
 
