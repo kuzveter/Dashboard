@@ -1,0 +1,111 @@
+"""NEXUS CONTROL v1 — local Command Router with a strict allowlist (spec 3.0 §6.18; plan Task 6).
+No LLM, no subprocess, no arbitrary text execution: every recognized phrase maps to a
+predefined handler that returns an action tuple; anything else is honest UNKNOWN.
+route() never launches anything itself — execution goes once through run_search_action."""
+import logging
+import re
+from datetime import datetime
+
+from nexus.core import module_registry as reg
+from nexus.core.commands import log_command
+
+log = logging.getLogger("nexus.control")
+
+# module id -> Russian words users say (reuses palette aliases plus extras)
+MODULE_ALIASES: dict[str, str] = {
+    "command_center": "главную главная главный home сводку",
+    "system_monitor": "монитор мониторинг мониторинге систему загрузки",
+    "application_hub": "программы приложения программ",
+    "project_station": "проекты проект станцию проектов",
+    "ai_center": "ии ai нейросети модели центр ии",
+    "file_commander": "файлы файловый файлы папки",
+    "windows_control": "windows виндоус управление системы управление",
+    "digital_analytics": "аналитику аналитика статистику",
+    "system_intelligence": "диагностику интеллект интеллекта проблемы",
+    "hardware_center": "железо оборудование hardware плату",
+    "backup_center": "бэкап бэкапы резервную копию backup копии",
+    "automation_center": "автоматизацию автоматизации сценарии",
+    "notifications": "уведомления оповещения колокольчик",
+    "plugin_manager": "плагины плагин расширения",
+    "settings": "настройки настройки параметры",
+}
+
+_METRIC_WORDS = {"cpu": "cpu", "процессор": "cpu", "про": "cpu", "ram": "ram", "память": "ram",
+                 "оперативку": "ram", "gpu": "gpu", "видеокарту": "gpu", "видео": "gpu"}
+_LABELS = {"cpu": "CPU", "ram": "RAM", "gpu": "GPU"}
+
+
+class CommandRouter:
+    def __init__(self, ctx, window):
+        self.ctx, self.window = ctx, window
+
+    # ---- public
+    def route(self, text: str, confirm=None) -> dict:
+        """Match `text` against the allowlist; return {status, text, action}."""
+        try:
+            result = self._match(self._normalize(text))
+        except Exception as e:
+            log.exception("router failed on %r", text)
+            result = {"status": "FAILED", "text": f"Ошибка роутера: {e}", "action": None}
+        log_command(self.ctx, "nexus_control", text, result["status"], result.get("text", "")[:200])
+        return result
+
+    # ---- internals
+    def _normalize(self, text: str) -> str:
+        return re.sub(r"\s+", " ", (text or "").strip().lower()).replace("ё", "е")
+
+    def _match(self, q: str) -> dict:
+        if not q:
+            return {"status": "UNKNOWN", "text": "Пустая команда.", "action": None}
+
+        # открой / покажи раздел
+        m = re.match(r"^(?:откр(?:ой|ыть)|показ(?:ать|ывай)|переключись на)\s+(.+)$", q)
+        if m:
+            target = m.group(1)
+            for mod in reg.MODULES:
+                aliases = MODULE_ALIASES.get(mod.id, "") + " " + mod.title.lower()
+                if any(a and (a == target or a in target) for a in aliases.split()):
+                    return {"status": "DONE", "text": f"Открываю: {mod.title}", "action": ("page", mod.id)}
+            # запустить приложение через "открой <имя>" тоже честно вернём как поиск
+            return {"status": "UNKNOWN", "text": f"Раздел «{target}» не найден. Доступные разделы: открой + {', '.join(list(MODULE_ALIASES)[:5])}…", "action": None}
+
+        # покажи загрузку <метрика>
+        m = re.match(r"^покажи\s+(?:загрузку|статус|состояние)?\s*(.+)$", q)
+        if m and any(w in m.group(1) for w in _METRIC_WORDS):
+            word = next(w for w in _METRIC_WORDS if w in m.group(1))
+            key = _METRIC_WORDS[word]
+            latest = getattr(self.ctx.monitor, "latest", None) if self.ctx.monitor else None
+            if not latest or latest.get(key) is None:
+                return {"status": "UNAVAILABLE", "text": f"{_LABELS[key]}: данных пока нет — мониторинг ещё не собрал замер.", "action": None}
+            return {"status": "DONE", "text": f"{_LABELS[key]}: {latest[key]:.0f}%", "action": None}
+
+        # запусти <приложение>
+        m = re.match(r"^(?:запусти|запустить|открой приложение)\s+(.+)$", q)
+        if m:
+            name = m.group(1)
+            try:
+                rows = self.ctx.apps.list(search=name)[:5]
+            except Exception as e:
+                return {"status": "FAILED", "text": f"Каталог программ недоступен: {e}", "action": None}
+            exact = next((r for r in rows if name in (r["name"] or "").lower()), None)
+            if exact:
+                return {"status": "DONE", "text": f"Запускаю «{exact['name']}»", "action": ("launch_app", exact["id"])}
+            return {"status": "UNKNOWN", "text": f"Программа «{name}» не найдена в каталоге.", "action": None}
+
+        # найди <q> — глобальный поиск
+        m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)
+        if m:
+            return {"status": "DONE", "text": f"Ищу: {m.group(1)}", "action": ("search", m.group(1))}
+
+        # ошибки за сегодня
+        if "ошибк" in q or "ошибк" in q:
+            try:
+                today = datetime.now().strftime("%Y-%m-%d")
+                rows = self.ctx.db.query("SELECT COUNT(*) AS n FROM activity_log WHERE ts LIKE ? AND (result LIKE 'fail%' OR result LIKE 'err%')", (today + "%",))
+                n = rows[0]["n"]
+            except Exception as e:
+                return {"status": "FAILED", "text": f"Журнал недоступен: {e}", "action": None}
+            return {"status": "DONE", "text": f"Ошибок за сегодня: {n}", "action": None}
+
+        # ничего не подошло — честный отказ, ничего не выполняем
+        return {"status": "UNKNOWN", "text": "Команда не распознана. NEXUS CONTROL работает только по разрешённому списку: «открой <раздел>», «покажи загрузку CPU/RAM/GPU», «запусти <программа>», «найди <запрос>», «ошибки за сегодня».", "action": None}
