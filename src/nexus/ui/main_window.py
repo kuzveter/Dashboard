@@ -23,6 +23,7 @@ from nexus.ui.pages.file_commander_page import FileCommanderPage
 from nexus.ui.pages.hardware_center_page import HardwareCenterPage
 from nexus.ui.pages.intelligence_page import IntelligencePage
 from nexus.ui.pages.notifications_page import NotificationsPage
+from nexus.ui.pages.nexus_memory_page import NexusMemoryPage
 from nexus.ui.pages.plugin_manager_page import PluginManagerPage
 from nexus.ui.pages.project_station_page import ProjectStationPage
 from nexus.ui.pages.settings_page import SettingsPage
@@ -103,6 +104,7 @@ class MainWindow(QMainWindow):
             "backup_center": lambda: BackupCenterPage(ctx),
             "automation_center": lambda: AutomationCenterPage(ctx),
             "notifications": lambda: NotificationsPage(ctx),
+            "nexus_memory": lambda: NexusMemoryPage(ctx),
             "plugin_manager": lambda: PluginManagerPage(ctx),
             "settings": lambda: SettingsPage(ctx, self.apply_theme, on_nav_order=self.nav.set_order),
         }
