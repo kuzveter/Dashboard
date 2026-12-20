@@ -11,7 +11,8 @@ def mini_ctx(tmp_path):
 
 
 def test_migration_4_creates_command_history(mini_ctx):
-    assert mini_ctx.db.version() == 4
+    assert mini_ctx.db.version() >= 4      # schema 4 = command_history; schema 5+ = NEXUS MEMORY
+    assert mini_ctx.db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='command_history'")
     mini_ctx.db.execute(
         "INSERT INTO command_history(ts, source, command, status) VALUES (?, ?, ?, ?)",
         ("2026-12-20T10:00:00", "palette", "open:system_monitor", "DONE"))
