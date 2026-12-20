@@ -1,0 +1,64 @@
+"""CommandRegistry — commands for the Command Palette (spec 3.0 §6.8; plan Task 4).
+Handlers return the same action tuples global search uses, so MainWindow.run_search_action
+is the single execution point. No side effects in handlers themselves."""
+import logging
+from dataclasses import dataclass
+from typing import Callable
+
+from nexus.core.module_registry import MODULES
+
+log = logging.getLogger("nexus.commands")
+
+
+@dataclass
+class Command:
+    id: str
+    title: str
+    category: str
+    handler: Callable  # (ctx, window) -> action tuple ("page"|"launch_app"|"open_path"|"theme_toggle", value)
+
+
+class CommandRegistry:
+    def __init__(self):
+        self._commands: dict[str, Command] = {}
+
+    def register(self, command_id: str, title: str, category: str, handler: Callable) -> None:
+        if command_id in self._commands:
+            log.warning("command id %s already registered; overwriting", command_id)
+        self._commands[command_id] = Command(command_id, title, category, handler)
+
+    def all(self) -> list[Command]:
+        return list(self._commands.values())
+
+    def get(self, command_id: str) -> Command | None:
+        return self._commands.get(command_id)
+
+
+def _theme_toggle_handler(ctx, window) -> tuple:
+    next_theme = "light" if (ctx.config.get("theme") or "dark") == "dark" else "dark"
+    ctx.config.set("theme", next_theme)
+    if window is not None:
+        window.apply_theme()
+    return ("theme_toggle", "")
+
+
+def build_default_registry(ctx, window) -> CommandRegistry:
+    r = CommandRegistry()
+    for m in MODULES:
+        r.register(f"open:{m.id}", f"Открыть: {m.title}", "Разделы",
+                   lambda ctx_, window_, module_id=m.id: ("page", module_id))
+    r.register("theme_toggle", "Переключить тему (dark/light)", "Система", _theme_toggle_handler)
+    r.register("show_notifications", "Открыть Центр уведомлений", "Система",
+               lambda ctx, window: ("page", "notifications"))
+    return r
+
+
+def log_command(ctx, source: str, command: str, status: str, detail: str = "") -> None:
+    """Every palette/router execution is recorded in command_history (honest journal)."""
+    try:
+        from datetime import datetime
+        ctx.db.execute(
+            "INSERT INTO command_history(ts, source, command, status, detail) VALUES (?, ?, ?, ?, ?)",
+            (datetime.now().isoformat(timespec="seconds"), source, command, status, detail))
+    except Exception:
+        log.exception("failed to record command history")

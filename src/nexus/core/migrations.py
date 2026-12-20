@@ -83,6 +83,12 @@ CREATE TABLE plugin_permissions (
   permission TEXT NOT NULL, granted INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY(plugin_row_id, permission));
 """),
+    (4, """-- Release 3.0: command history for Command Palette and NEXUS CONTROL (plan Task 4).
+CREATE TABLE command_history (
+  id INTEGER PRIMARY KEY, ts TEXT NOT NULL, source TEXT NOT NULL, command TEXT NOT NULL,
+  status TEXT NOT NULL, detail TEXT DEFAULT '');
+CREATE INDEX idx_command_history_ts ON command_history(ts);
+"""),
 ]
 
 SCHEMA_VERSION = MIGRATIONS[-1][0]
