@@ -39,3 +39,24 @@ def test_run_async_reports_error(qtbot, mini_ctx):
     qtbot.waitUntil(lambda: bool(errs), timeout=3000)
     assert "ZeroDivisionError" in errs[0]
     assert not page._section_busy("x")
+
+
+def test_refresh_chart_loads_history_async(qtbot, mini_ctx, monkeypatch):
+    import time as _time
+    from nexus.ui.pages.system_monitor_page import SystemMonitorPage
+    mini_ctx.start_monitor()
+    qtbot.addWidget(SystemMonitorPage(mini_ctx))
+    page = SystemMonitorPage(mini_ctx)
+    mini_ctx.monitor.live = []
+    slow_history = lambda metric, seconds, max_points=300: (
+        _time.sleep(0.2), [(1.0, 5.0), (2.0, 7.0)])[-1]
+    monkeypatch.setattr(mini_ctx.monitor.store, "history", slow_history)
+    for cb in page.metric_boxes.values():
+        cb.setChecked(False)
+    page.metric_boxes["cpu"].setChecked(True)
+    page.interval.setCurrentText("15 минут")   # ветка SQLite-истории, не live
+    page.refresh_chart()
+    assert page._section_busy("chart")               # чтение истории ушло в пул, GUI не ждал
+    qtbot.waitUntil(lambda: not page._section_busy("chart"), timeout=3000)
+    assert page.chart.series.get("CPU %") == [(1.0, 5.0), (2.0, 7.0)]
+    mini_ctx.shutdown()

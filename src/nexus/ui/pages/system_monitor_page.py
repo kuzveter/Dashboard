@@ -108,14 +108,15 @@ class SystemMonitorPage(BasePage):
         chosen = [k for k, c in self.metric_boxes.items() if c.isChecked()]
         percent_only = all(k in ("cpu", "ram", "swap", "gpu_util", "gpu_mem") for k in chosen)
         self.chart.fixed_max = 100 if percent_only else None
-        series = {}
-        mon = self.ctx.monitor
-        for k in chosen:
-            if secs == 60:
-                series[METRIC_LABELS[k]] = [(s["ts"], s[k]) for s in mon.live if s.get(k) is not None and s["ts"] >= time.time() - 60]
-            else:
-                series[METRIC_LABELS[k]] = mon.store.history(k, secs)
-        self.chart.set_series(series)
+        if secs == 60:
+            mon = self.ctx.monitor
+            self.chart.set_series({METRIC_LABELS[k]: [(s["ts"], s[k]) for s in mon.live if s.get(k) is not None and s["ts"] >= time.time() - 60] for k in chosen})
+        else:
+            def done(payload):
+                self.chart.set_series({METRIC_LABELS[k]: pts for k, pts in payload.items()})
+            def load_history():
+                return {k: self.ctx.monitor.store.history(k, secs) for k in chosen}
+            self.run_async(self.ctx, load_history, done, key="chart")
         self.chart_note.setText("Источник: " + ("оперативные замеры" if secs == 60 else "SQLite (усреднение по 10 с)") +
                                 ("" if self.ctx.config.get("analytics_enabled") else " · сохранение истории отключено в настройках"))
 
