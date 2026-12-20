@@ -34,8 +34,14 @@ def test_cim_results_are_cached():
     assert hq.disk_drives() == a
 
 
-def test_monitors_and_audio_types():
-    assert isinstance(hq.monitors(), list)
+def test_monitors_and_audio_types(caplog):
+    with caplog.at_level("WARNING"):
+        mons = hq.monitors()
+    assert isinstance(mons, list)
+    # Regression: missing `import ctypes` silently returned [] via NameError (release run 2026-12-20)
+    assert "not defined" not in caplog.text
+    if sys.platform == "win32" and mons:
+        assert all({"adapter", "monitor"} <= set(m) for m in mons)
     audio = hq.audio_endpoints()
     assert audio is None or isinstance(audio, list)
 

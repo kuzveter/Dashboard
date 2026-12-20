@@ -113,6 +113,7 @@ def monitors() -> list[dict]:
     if sys.platform != "win32":
         return out
     try:
+        import ctypes
         from ctypes import wintypes
 
         class DISPLAY_DEVICEW(ctypes.Structure):
