@@ -103,3 +103,29 @@ def test_no_division_by_zero(tmp_path):
     p2 = tmp_path / "zero.gguf"
     p2.write_bytes(make_gguf(emb=0))
     assert rp.parse_gguf_metadata(str(p2)) is None
+
+
+def test_parse_gguf_missing_embedding_length_no_crash(tmp_path):
+    """Finding 3: head_count есть, embedding_length нет → None, без TypeError."""
+    kvs = [_kv("general.architecture", 8, _gguf_string("llama")),
+           _kv("llama.block_count", 4, struct.pack("<I", 32)),
+           _kv("llama.attention.head_count", 4, struct.pack("<I", 32))]
+    data = b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", len(kvs))
+    for kv in kvs:
+        data += kv
+    p = tmp_path / "noemb.gguf"
+    p.write_bytes(data)
+    assert rp.parse_gguf_metadata(str(p)) is None      # не падает, честно None
+
+
+def test_estimate_gguf_missing_embedding_falls_back(tmp_path):
+    """Finding 3: estimate с битым GGUF (нет embedding_length) → оценка по размеру, без краша."""
+    kvs = [_kv("general.architecture", 8, _gguf_string("llama")),
+           _kv("llama.attention.head_count", 4, struct.pack("<I", 32))]
+    data = b"GGUF" + struct.pack("<I", 3) + struct.pack("<Q", 0) + struct.pack("<Q", len(kvs))
+    for kv in kvs:
+        data += kv
+    p = tmp_path / "broken.gguf"
+    p.write_bytes(data)
+    res = rp.estimate({"name": "x", "format": "GGUF", "path": str(p), "size_bytes": 1_000_000_000})
+    assert res["status"] == "OK" and res["kv_mb"] is None    # fallback по размеру

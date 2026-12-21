@@ -53,3 +53,16 @@ def test_recommendations_for_suspicious():
     entries = [{"name": "Sus", "path": r"C:\Users\x\Downloads\x.exe", "source": "HKCU Run", "enabled": True, "publisher": None}]
     recs = ba.recommendations(ba.analyze_startup(entries))
     assert recs and any("Sus" in r for r in recs)
+
+
+def test_boot_performance_localized_unparsed_is_honest():
+    """Finding 4: rc==0, журнал непуст, но ничего не распознано → честная reason, не «не найдено»."""
+    res = ba.boot_performance(runner=lambda *a, **k: (0, "100;;\n102;;\n", ""))
+    assert res["available"] is True
+    assert res["boot_time_ms"] is None and res["slow_startups"] == []
+    assert "не распознан" in res["reason"] or "локаliz" in res["reason"].lower() or "распознан" in res["reason"]
+
+
+def test_boot_performance_empty_log():
+    res = ba.boot_performance(runner=lambda *a, **k: (0, "", ""))
+    assert res["available"] is True and "не найдено" in res["reason"]

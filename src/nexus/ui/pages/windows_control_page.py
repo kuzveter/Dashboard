@@ -144,14 +144,15 @@ class WindowsControlPage(BasePage):
                 parts.append(f"время загрузки ≈{res['boot_time_ms']} мс")
             if res["slow_startups"]:
                 parts.append("медленные: " + ", ".join(f"{s['app']} (+{s['degradation_ms']} мс)" for s in res["slow_startups"][:5]))
-            self.boot_perf_l.setText("Влияние на запуск: " + ("; ".join(parts) if parts else "событий деградации не найдено"))
+            self.boot_perf_l.setText("Влияние на запуск: " + ("; ".join(parts) if parts else res.get("reason") or "событий деградации не найдено"))
         self.run_async(self.ctx, bootmod.boot_performance, done, lambda e: self.boot_perf_l.setText(f"Boot: {e}"), key="bootperf")
 
     def show_boot_recommendations(self):
         items = getattr(self, "_boot_items", None)
         if items is None:
-            self.refresh_boot()
-            items = getattr(self, "_boot_items", [])
+            # честный исход: не аналировали — не значит «всё чисто» (review fix 1)
+            self.boot_rec_l.setText("Сначала нажмите «Проанализировать автозагрузку».")
+            return
         recs = bootmod.recommendations(items)
         self.boot_rec_l.setText("Рекомендации: " + ("; ".join(recs) if recs else "подозрительных или устаревших записей не найдено"))
 

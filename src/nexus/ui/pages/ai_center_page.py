@@ -197,23 +197,31 @@ class AiCenterPage(BasePage):
         if model is None:
             self.planner_out.setPlainText("Модель не найдена в каталоге.")
             return
-        g = gpu_adapter.read_gpus()
-        gpu_total = g["gpus"][0]["mem_total_mb"] if g["available"] and g["gpus"] else None
-        ram_available = psutil.virtual_memory().available / (1024 * 1024)
-        res = planner.estimate(model, context=self.planner_ctx.value(), gpu_total_mb=gpu_total, ram_available_mb=ram_available)
-        if res["status"] != "OK":
-            self.planner_out.setPlainText(f"UNKNOWN: {res['reason']}. " + "; ".join(res["constraints"]))
-            return
+        ctx_tokens = self.planner_ctx.value()
 
-        def _feas(v, missing):
-            return "возможен (оценка)" if v else ("невозможен (оценка)" if v is False else missing)
+        def work():
+            # read_gpus (nvidia-smi) и psutil — вне GUI-потока (review fix 2)
+            g = gpu_adapter.read_gpus()
+            gpu_total = g["gpus"][0]["mem_total_mb"] if g["available"] and g["gpus"] else None
+            ram_available = psutil.virtual_memory().available / (1024 * 1024)
+            return planner.estimate(model, context=ctx_tokens, gpu_total_mb=gpu_total, ram_available_mb=ram_available)
 
-        lines = [f"Модель: {model['name']}", res["reason"], f"Вес файла: {res['weights_mb']:.0f} МБ"]
-        if res["kv_mb"] is not None:
-            lines.append(f"KV-кэш (контекст {self.planner_ctx.value()}): {res['kv_mb']:.0f} МБ ({res['kv_per_token_mb']:.3f} МБ/токен)")
-        lines.append(f"Итого (с накладными расходами): ≈{res['total_mb']:.0f} МБ")
-        lines.append(f"GPU-запуск: {_feas(res['feasible_gpu'], 'неизвестен — нет данных VRAM')}")
-        lines.append(f"CPU-запуск: {_feas(res['feasible_cpu'], 'неизвестен — нет данных RAM')}")
-        if res["constraints"]:
-            lines.append("Ограничения: " + "; ".join(res["constraints"]))
-        self.planner_out.setPlainText("\n".join(lines))
+        def done(res):
+            if res["status"] != "OK":
+                self.planner_out.setPlainText(f"UNKNOWN: {res['reason']}. " + "; ".join(res["constraints"]))
+                return
+
+            def _feas(v, missing):
+                return "возможен (оценка)" if v else ("невозможен (оценка)" if v is False else missing)
+
+            lines = [f"Модель: {model['name']}", res["reason"], f"Вес файла: {res['weights_mb']:.0f} МБ"]
+            if res["kv_mb"] is not None:
+                lines.append(f"KV-кэш (контекст {ctx_tokens}): {res['kv_mb']:.0f} МБ ({res['kv_per_token_mb']:.3f} МБ/токен)")
+            lines.append(f"Итого (с накладными расходами): ≈{res['total_mb']:.0f} МБ")
+            lines.append(f"GPU-запуск: {_feas(res['feasible_gpu'], 'неизвестен — нет данных VRAM')}")
+            lines.append(f"CPU-запуск: {_feas(res['feasible_cpu'], 'неизвестен — нет данных RAM')}")
+            if res["constraints"]:
+                lines.append("Ограничения: " + "; ".join(res["constraints"]))
+            self.planner_out.setPlainText("\n".join(lines))
+
+        self.run_async(self.ctx, work, done, lambda e: self.planner_out.setPlainText(f"Ошибка: {e}"), key="planner")

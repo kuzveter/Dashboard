@@ -61,8 +61,8 @@ def analyze_startup(entries=None) -> list:
 _PS_BOOT = (
     "$ErrorActionPreference='Stop';"
     "Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Diagnostics-Performance';Id=100,101,102,103} -MaxEvents 100 |"
-    " ForEach-Object { $m=$_.Message; if($_.Id -eq 100){ if($m -match 'Boot Time[:\\s]*(\\d+)'){\"100;;$($Matches[1])\"}else{\"100;;\"} }"
-    " elseif($m -match '^([^\\r\\n]+)[\\r\\n].*?(\\d+)\\s*ms'){ \"$($_.Id);$($Matches[1].Trim());$($Matches[2])\" } }"
+    " ForEach-Object { $m=$_.Message; if($_.Id -eq 100){ if($m -match '(\\d+)\\s*(?:ms|мс)'){\"100;;$($Matches[1])\"}else{\"100;;\"} }"
+    " elseif($m -match '^([^\\r\\n]+)[\\r\\n].*?(\\d+)\\s*(?:ms|мс)'){ \"$($_.Id);$($Matches[1].Trim());$($Matches[2])\" } }"
 )
 
 
@@ -86,6 +86,7 @@ def boot_performance(runner=None) -> dict:
         res["reason"] = (err or "event log Diagnostics-Performance недоступен (обычно требуются права администратора)").strip()
         return res
     res["available"] = True
+    parsed = False
     for line in (out or "").splitlines():
         parts = line.split(";")
         if len(parts) < 3:
@@ -96,11 +97,15 @@ def boot_performance(runner=None) -> dict:
             continue
         if eid == 100:
             if parts[2].strip().isdigit():
-                res["boot_time_ms"] = int(parts[2])
+                res["boot_time_ms"] = int(parts[2]); parsed = True
         elif eid in (101, 102, 103):
             app, ms = parts[1].strip(), parts[2].strip()
             if app and ms.isdigit():
-                res["slow_startups"].append({"app": app, "degradation_ms": int(ms)})
+                res["slow_startups"].append({"app": app, "degradation_ms": int(ms)}); parsed = True
+    if not parsed:
+        # честный исход: журнал прочитан, но ничего не распознано (локализация) или событий нет
+        res["reason"] = ("журнал прочитан, но формат сообщений не распознан (возможна локализация Windows)"
+                         if (out or "").strip() else "событий деградации не найдено в журнале")
     return res
 
 

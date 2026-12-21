@@ -104,3 +104,27 @@ def test_pages_still_build(window, mini_ctx, qtbot):
     for pid in ("windows_control", "system_monitor", "ai_center"):
         window.show_page(pid)
         assert window.stack.currentWidget() is window.pages[pid]
+
+
+def test_boot_recommendations_before_analysis(window, mini_ctx, qtbot):
+    """Finding 1: «Рекомендации» до анализа — не «не найдено», а просьба проанализировать."""
+    page = window.pages["windows_control"]
+    page.show_boot_recommendations()
+    text = page.boot_rec_l.text()
+    assert "не найдено" not in text
+    assert "проанализ" in text.lower() or "сначала" in text.lower()
+
+
+def test_run_planner_is_async(window, mini_ctx, qtbot, monkeypatch, tmp_path):
+    """Finding 2: run_planner не блокирует GUI — задача уходит в пул (busy сразу)."""
+    from nexus.adapters import gpu as gpu_adapter
+    monkeypatch.setattr(gpu_adapter, "read_gpus", lambda: {"available": False, "reason": "нет GPU", "gpus": []})
+    path, size = _gguf_file(tmp_path)
+    mini_ctx.db.execute("INSERT INTO ai_models(name,format,path,size_bytes,file_count,quantization,engine) VALUES(?,?,?,?,?,?,?)",
+                        ("async-model", "GGUF", path, size, 1, "Q4", "llama.cpp"))
+    page = window.pages["ai_center"]
+    page.refresh_planner_models()
+    page.planner_model.setCurrentIndex(0)
+    page.run_planner()
+    assert page._section_busy("planner")           # задача в пуле, GUI не ждал
+    qtbot.waitUntil(lambda: "ОЦЕНКА" in page.planner_out.toPlainText(), timeout=5000)

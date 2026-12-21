@@ -55,7 +55,7 @@ def parse_gguf_metadata(path: str):
     hc = meta.get(f"{arch}.attention.head_count")
     hkv = meta.get(f"{arch}.attention.head_count_kv", hc)
     kl = meta.get(f"{arch}.key_length") or meta.get(f"{arch}.attention.key_length") \
-        or (emb // hc if hc else None)
+        or (emb // hc if hc and emb else None)
     if not all([block, emb, hc, hkv, kl]):
         return None
     return {"architecture": arch, "block_count": block, "embedding_length": emb,
