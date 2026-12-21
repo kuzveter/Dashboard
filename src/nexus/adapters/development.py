@@ -81,6 +81,14 @@ def detect_tools(runner=run_cli, which=None, timeout: int = 15) -> list:
                           "version": None, "path": None, "source": "PATH", "status": "UNAVAILABLE"})
             continue
         rc, out, err = runner([path] + list(spec["version_arg"]), timeout=timeout)
+        if rc == -2:                                   # spawn failed: honest UNAVAILABLE, not a crash
+            tools.append({"id": spec["id"], "title": spec["title"], "found": True,
+                          "version": None, "path": path, "source": "PATH", "status": "UNAVAILABLE"})
+            continue
+        if rc != 0:                                    # broken shim / failing CLI: no invented version
+            tools.append({"id": spec["id"], "title": spec["title"], "found": True,
+                          "version": None, "path": path, "source": "PATH", "status": "UNKNOWN"})
+            continue
         text = (err if spec.get("version_from_stderr") else out) or out
         version = None
         for line in (text or "").splitlines():
@@ -156,19 +164,27 @@ def path_conflicts() -> dict:
 
 # ---- project git status (never assumes every project is a git repo)
 def git_status(path: str, runner=run_cli, timeout: int = 15) -> dict:
-    """Branch, dirty count, ahead/behind, last commit date. Non-repo → is_repo=False (honest)."""
+    """Branch, dirty count, ahead/behind, last commit date. Non-repo → is_repo=False (honest).
+    CLI failure (git missing/timeout) → error set; is_repo stays False but the caller must not
+    claim «не репозиторий» — review fix 2."""
     path = os.path.abspath(os.path.expanduser(path))
     res = {"path": path, "is_repo": False, "branch": None, "dirty": None,
-           "ahead": None, "behind": None, "last_commit": None}
+           "ahead": None, "behind": None, "last_commit": None, "error": None}
     if not os.path.isdir(path):
         return res
     rc, out, _ = runner(["git", "-C", path, "rev-parse", "--is-inside-work-tree"], timeout=timeout)
-    if rc != 0 or (out or "").strip().lower() != "true":
+    if rc == -1 or rc == -2:                            # git unavailable: honest error, not «не репозиторий»
+        res["error"] = "git недоступен (не установлен или таймаут)"
         return res
+    if rc != 0 or (out or "").strip().lower() != "true":
+        return res                                       # genuine non-repo
     res["is_repo"] = True
-    res["dirty"] = 0
     rc, out, _ = runner(["git", "-C", path, "status", "--porcelain=v2", "--branch"], timeout=timeout)
-    if rc == 0:
+    if rc != 0:
+        res["error"] = "git status не получен (ошибка или таймаут)"
+        res["dirty"] = None                             # never claim a clean tree we did not see
+    else:
+        res["dirty"] = 0
         for line in (out or "").splitlines():
             if line.startswith("# branch.head "):
                 res["branch"] = line[len("# branch.head "):].strip()

@@ -11,6 +11,13 @@ from nexus.core.commands import log_command
 
 log = logging.getLogger("nexus.control")
 
+# «где <tool>» матчится только по известным инструментам разработки (review fix 4):
+# произвольное «где бэкапы» не должно уверенно открывать Environment & Developer Center.
+_DEV_TOOL_TOKENS = frozenset({
+    "python", "pip", "git", "node", "npm", "java", "mvn", "gradle", "cargo", "rustc",
+    "cmake", "ninja", "dotnet", "nvidia", "msvc", "окружение", "инструменты", "разработку",
+})
+
 # module id -> Russian words users say (reuses palette aliases plus extras)
 MODULE_ALIASES: dict[str, str] = {
     "command_center": "главную главная главный home сводку",
@@ -125,7 +132,7 @@ class CommandRouter:
         if re.match(r"^(?:проверь|проверить)\s+(?:окружение|среду|инструменты)", q):
             return {"status": "DONE", "text": "Открываю Environment & Developer Center — инструменты.", "action": ("page", "developer_center")}
         m = re.match(r"^где\s+(\w+)", q)
-        if m:
+        if m and m.group(1) in _DEV_TOOL_TOKENS:
             return {"status": "DONE", "text": f"Ищу «{m.group(1)}» в окружении разработки.", "action": ("page", "developer_center")}
 
         # найди <q> — глобальный поиск

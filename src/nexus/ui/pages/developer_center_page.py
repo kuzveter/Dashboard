@@ -39,16 +39,21 @@ class DeveloperCenterPage(BasePage):
         self.tabs.addTab(w, "Инструменты")
 
     def refresh_tools(self):
-        def done(tools):
+        # detect + path_conflicts выполняются вместе в воркере — os.listdir по всем PATH-записям
+        # не должен выполняться в GUI-потоке (review fix 3)
+        def work():
+            return dev.detect_all(), dev.path_conflicts()
+
+        def done(payload):
+            tools, conflicts = payload
             rows = [[t["title"], t["version"] or "—", t["path"] or "—",
                      {"OK": "OK", "UNKNOWN": "UNKNOWN", "UNAVAILABLE": "UNAVAILABLE"}[t["status"]]]
                     for t in tools]
             fill_table(self.tools_t, rows)
             n_ok = sum(1 for t in tools if t["status"] == "OK")
             self.tools_l.setText(f"Найдено и проверено: {n_ok}/{len(tools)}. Ничего не устанавливается и не удаляется.")
-            conflicts = dev.path_conflicts()
             self.conflict_l.setText("Конфликты PATH: " + (", ".join(f"{c['name']} ×{len(c['paths'])}" for c in conflicts["duplicates"]) or "нет дубликатов") + ".")
-        self.run_async(self.ctx, dev.detect_all, done, lambda e: self.tools_l.setText(f"Ошибка: {e}"), key="tools")
+        self.run_async(self.ctx, work, done, lambda e: self.tools_l.setText(f"Ошибка: {e}"), key="tools")
 
     # ================= Проекты =================
     def _build_projects(self):
@@ -92,10 +97,13 @@ class DeveloperCenterPage(BasePage):
             self.git_l.setText("Выберите проект в таблице.")
             return
         def done(st):
+            if st.get("error"):
+                self.git_l.setText(f"{path}: {st['error']}")
+                return
             if not st["is_repo"]:
                 self.git_l.setText(f"{path}: не git-репозиторий (честный статус, без выдуманных данных).")
                 return
-            self.git_l.setText(f"{st['branch'] or '?'} · изменено файлов: {st['dirty']} · "
+            self.git_l.setText(f"{st['branch'] or '?'} · изменено файлов: {st['dirty'] if st['dirty'] is not None else '—'} · "
                                f"ahead {st['ahead'] or 0} / behind {st['behind'] or 0} · "
                                f"последний коммит {st['last_commit'] or '—'}")
         self.run_async(self.ctx, lambda: dev.git_status(path), done, lambda e: self.git_l.setText(f"Ошибка: {e}"), key="git")

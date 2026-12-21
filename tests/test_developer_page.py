@@ -76,3 +76,11 @@ def test_router_and_registry(mini_ctx):
 def test_mainwindow_page(window, mini_ctx, qtbot):
     window.show_page("developer_center")
     assert window.stack.currentWidget() is window.pages["developer_center"]
+
+
+def test_router_gde_tool_vs_noise(mini_ctx):
+    """Finding 4: «где git» → developer_center; «где бэкапы» → НЕ developer_center."""
+    from nexus.core.control import CommandRouter
+    assert CommandRouter(mini_ctx, None).route("где git")["action"] == ("page", "developer_center")
+    r = CommandRouter(mini_ctx, None).route("где бэкапы")
+    assert r["action"] != ("page", "developer_center")

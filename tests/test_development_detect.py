@@ -99,3 +99,43 @@ def test_git_status_non_repo(tmp_path):
     d.mkdir()
     st = dev.git_status(str(d))
     assert st["is_repo"] is False and st["branch"] is None
+
+
+def test_detect_tools_nonzero_rc_is_unknown_not_ok():
+    """Finding 1: сломанный shim (rc!=0) — честный UNKNOWN, версия из мусора не выдумывается."""
+    def fake_which(name):
+        return r"C:\fake\npm.cmd" if name == "npm" else None
+
+    def fake_runner(args, timeout=15):
+        return 1, "npm error code 42\nat 2 locations", ""
+
+    tools = dev.detect_tools(runner=fake_runner, which=fake_which)
+    npm = next(t for t in tools if t["id"] == "npm")
+    assert npm["status"] == "UNKNOWN" and npm["version"] is None
+
+
+def test_detect_tools_spawn_failure_is_unavailable():
+    def fake_which(name):
+        return r"C:\fake\git.exe" if name == "git" else None
+
+    tools = dev.detect_tools(runner=lambda *a, **k: (-2, "", ""), which=fake_which)
+    git = next(t for t in tools if t["id"] == "git")
+    assert git["status"] == "UNAVAILABLE" and git["version"] is None
+
+
+def test_git_status_git_unavailable_is_honest(tmp_path):
+    """Finding 2a: git не установлен/таймаут — не «не репозиторий», а честная ошибка."""
+    st = dev.git_status(str(tmp_path), runner=lambda *a, **k: (-2, "", ""))
+    assert st["is_repo"] is False and st["error"]
+
+
+def test_git_status_status_call_failure(tmp_path):
+    """Finding 2b: rev-parse прошёл, status упал — dirty не выдумывается как 0."""
+    calls = {"n": 0}
+    def runner(args, timeout=15):
+        calls["n"] += 1
+        if "rev-parse" in args:
+            return 0, "true\n", ""
+        return -1, "", ""
+    st = dev.git_status(str(tmp_path), runner=runner)
+    assert st["is_repo"] is True and st["dirty"] is None and st["error"]
