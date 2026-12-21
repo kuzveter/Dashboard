@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineE
 
 from nexus.adapters import platform_utils as pu
 from nexus.adapters import system as sysinfo
+from nexus.adapters import network_intel as netintel
 from nexus.modules.system_monitor import processes as procmod
 from nexus.ui.components.chart import LineChart
 from nexus.ui.components.common import (button_row, confirm, error, fill_table, fmt_bytes, fmt_pct, info, make_table,
@@ -26,6 +27,7 @@ class SystemMonitorPage(BasePage):
         self._build_overview()
         self._build_charts()
         self._build_processes()
+        self._build_netintel()
         ctx.monitor.sample_ready.connect(self._on_sample)
         self._static_done = False
 
@@ -215,3 +217,27 @@ class SystemMonitorPage(BasePage):
             self._on_sample(self.ctx.monitor.latest)
         self.refresh_processes()
         self.refresh_chart()
+
+    # ---- network intelligence (spec §6.12), read-only
+    def _build_netintel(self):
+        w = QWidget(); l = QVBoxLayout(w)
+        self.net_conn_t = make_table(["Протокол", "Локальный", "Удалённый", "Статус", "PID", "Процесс"]); l.addWidget(self.net_conn_t, 1)
+        self.net_listen_t = make_table(["Протокол", "Адрес", "PID", "Процесс"]); self.net_listen_t.setMaximumHeight(140); l.addWidget(self.net_listen_t)
+        self.net_sum_l = QLabel("Соединения не анализировались."); self.net_sum_l.setObjectName("muted"); self.net_sum_l.setWordWrap(True); l.addWidget(self.net_sum_l)
+        l.addLayout(button_row(("Обновить соединения", self.refresh_netintel),))
+        l.addWidget(QLabel("Только просмотр: без сканирования устройств и без перехвата содержимого трафика."))
+        self.tabs.addTab(w, "Сеть")
+
+    def refresh_netintel(self):
+        def done(payload):
+            conns, listen, traffic, summ = payload
+            fill_table(self.net_conn_t, [[c["proto"], c["laddr"] or "—", c["raddr"] or "—", c["status"] or "—",
+                                          str(c["pid"]) if c["pid"] else "—", c["process"] or "UNKNOWN"] for c in conns])
+            fill_table(self.net_listen_t, [[p["proto"], p["laddr"], str(p["pid"]) if p["pid"] else "—", p["process"] or "UNKNOWN"] for p in listen])
+            from nexus.ui.components.common import fmt_bytes
+            self.net_sum_l.setText(f"Соединений: {summ['connections']} · прослушивают: {summ['listening']} · адаптеров: {summ['adapters']} · "
+                                   f"отправлено {fmt_bytes(summ['totals']['bytes_sent'])}, получено {fmt_bytes(summ['totals']['bytes_recv'])}")
+        self.net_sum_l.setText("Загрузка…")
+        self.run_async(self.ctx, lambda: (netintel.active_connections(), netintel.listening_ports(),
+                                          netintel.adapter_traffic(), netintel.summary()),
+                       done, lambda e: self.net_sum_l.setText(f"Сеть: {e}"), key="netintel")

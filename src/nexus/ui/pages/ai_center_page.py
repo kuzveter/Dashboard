@@ -1,11 +1,13 @@
 import subprocess
 import threading
 
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QPlainTextEdit, QTabWidget, QVBoxLayout, QWidget)
+import psutil
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QPlainTextEdit, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
 
 from nexus.adapters import gpu as gpu_adapter
 from nexus.adapters import platform_utils as pu
 from nexus.modules.ai_center import detector
+from nexus.modules.resource_planner import service as planner
 from nexus.ui.components.common import button_row, confirm, error, fill_table, fmt_bytes, info, make_table, safe_call, selected_data
 from nexus.ui.pages.base import BasePage
 
@@ -42,6 +44,18 @@ class AiCenterPage(BasePage):
         self.res_note = QLabel(""); self.res_note.setObjectName("muted"); l.addWidget(self.res_note)
         l.addLayout(button_row(("Обновить", self.refresh_res),))
         self.tabs.addTab(w, "Ресурсы AI")
+        # resource planner
+        w = QWidget(); l = QVBoxLayout(w)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Модель:"))
+        self.planner_model = QComboBox(); row.addWidget(self.planner_model, 1)
+        row.addWidget(QLabel("Контекст:"))
+        self.planner_ctx = QSpinBox(); self.planner_ctx.setRange(2048, 32768); self.planner_ctx.setSingleStep(1024); self.planner_ctx.setValue(4096); row.addWidget(self.planner_ctx)
+        l.addLayout(row)
+        self.planner_out = QPlainTextEdit(); self.planner_out.setReadOnly(True); self.planner_out.setMaximumHeight(180); l.addWidget(self.planner_out)
+        l.addLayout(button_row(("Рассчитать", self.run_planner),))
+        l.addWidget(QLabel("Все числа — ОЦЕНКИ, не гарантия запуска. Модель не запускается и не скачивается здесь."))
+        self.tabs.addTab(w, "Resource Planner")
         self.reload_tools(); self.reload_models(); self.reload_projects()
 
     # tools
@@ -166,3 +180,40 @@ class AiCenterPage(BasePage):
     def on_show(self):
         self.reload_tools(); self.reload_models(); self.reload_projects()
         self.refresh_res()
+        self.refresh_planner_models()
+
+    # resource planner (spec §6.11)
+    def refresh_planner_models(self):
+        self.planner_model.clear()
+        for m in self.st.models():
+            self.planner_model.addItem(f"{m['name']} ({fmt_bytes(m['size_bytes'])})", m["id"])
+
+    def run_planner(self):
+        mid = self.planner_model.currentData()
+        if mid is None:
+            self.planner_out.setPlainText("Добавьте и просканируйте модели (вкладка «Локальные модели»).")
+            return
+        model = next((dict(m) for m in self.st.models() if m["id"] == mid), None)
+        if model is None:
+            self.planner_out.setPlainText("Модель не найдена в каталоге.")
+            return
+        g = gpu_adapter.read_gpus()
+        gpu_total = g["gpus"][0]["mem_total_mb"] if g["available"] and g["gpus"] else None
+        ram_available = psutil.virtual_memory().available / (1024 * 1024)
+        res = planner.estimate(model, context=self.planner_ctx.value(), gpu_total_mb=gpu_total, ram_available_mb=ram_available)
+        if res["status"] != "OK":
+            self.planner_out.setPlainText(f"UNKNOWN: {res['reason']}. " + "; ".join(res["constraints"]))
+            return
+
+        def _feas(v, missing):
+            return "возможен (оценка)" if v else ("невозможен (оценка)" if v is False else missing)
+
+        lines = [f"Модель: {model['name']}", res["reason"], f"Вес файла: {res['weights_mb']:.0f} МБ"]
+        if res["kv_mb"] is not None:
+            lines.append(f"KV-кэш (контекст {self.planner_ctx.value()}): {res['kv_mb']:.0f} МБ ({res['kv_per_token_mb']:.3f} МБ/токен)")
+        lines.append(f"Итого (с накладными расходами): ≈{res['total_mb']:.0f} МБ")
+        lines.append(f"GPU-запуск: {_feas(res['feasible_gpu'], 'неизвестен — нет данных VRAM')}")
+        lines.append(f"CPU-запуск: {_feas(res['feasible_cpu'], 'неизвестен — нет данных RAM')}")
+        if res["constraints"]:
+            lines.append("Ограничения: " + "; ".join(res["constraints"]))
+        self.planner_out.setPlainText("\n".join(lines))

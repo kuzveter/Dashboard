@@ -5,6 +5,7 @@ from PySide6.QtCore import Qt
 from nexus.adapters import platform_utils as pu
 from nexus.adapters import system as sysinfo
 from nexus.adapters import windows as win
+from nexus.adapters import boot_analyzer as bootmod
 from nexus.ui.components.common import button_row, confirm, error, fill_table, info, make_table, safe_call, selected_data
 from nexus.ui.pages.base import BasePage
 
@@ -43,6 +44,16 @@ class WindowsControlPage(BasePage):
         l.addWidget(QLabel("Изменение сетевой конфигурации в базовой версии не реализовано (только просмотр)."))
         l.addLayout(button_row(("Обновить", self.load_net),))
         self.tabs.addTab(w, "Сеть")
+        # boot analyzer
+        w = QWidget(); l = QVBoxLayout(w)
+        self.boot_t = make_table(["Название", "Путь", "Класс", "exe", "Источник", "Достоверность"]); l.addWidget(self.boot_t, 1)
+        self.boot_perf_l = QLabel("Влияние на запуск: не анализировалось."); self.boot_perf_l.setObjectName("muted"); self.boot_perf_l.setWordWrap(True); l.addWidget(self.boot_perf_l)
+        self.boot_rec_l = QLabel(""); self.boot_rec_l.setObjectName("muted"); self.boot_rec_l.setWordWrap(True); l.addWidget(self.boot_rec_l)
+        l.addLayout(button_row(("Проанализировать автозагрузку", self.refresh_boot),
+                               ("Проанализировать запуск", self.check_boot_performance),
+                               ("Рекомендации", self.show_boot_recommendations)))
+        l.addWidget(QLabel("Boot Analyzer только читает и советует; включение/отключение — на вкладке «Автозагрузка» с подтверждением."))
+        self.tabs.addTab(w, "Boot Analyzer")
 
     def _err(self, e: Exception):
         error(self, str(e))
@@ -113,6 +124,36 @@ class WindowsControlPage(BasePage):
         def done(comps):
             self.comp.setText("Компоненты: " + "; ".join(f"{c['name']} — {c['status']}" for c in comps))
         self.run_async(self.ctx, win.windows_components, done, lambda e: self.comp.setText(str(e)), key="components")
+
+    # ---- boot analyzer (spec §6.3)
+    def refresh_boot(self):
+        def done(items):
+            self._boot_items = items
+            fill_table(self.boot_t, [[i["name"], i["path"] or "—", i["location_class"],
+                                      {True: "есть", False: "нет", None: "UNKNOWN"}[i["exe_exists"]],
+                                      i["source"] or "—", i["confidence"]] for i in items])
+        self.run_async(self.ctx, bootmod.analyze_startup, done, lambda e: self.boot_perf_l.setText(f"Boot: {e}"), key="boot")
+
+    def check_boot_performance(self):
+        def done(res):
+            if not res["available"]:
+                self.boot_perf_l.setText(f"Влияние на запуск: недоступно — {res['reason']}")
+                return
+            parts = []
+            if res["boot_time_ms"] is not None:
+                parts.append(f"время загрузки ≈{res['boot_time_ms']} мс")
+            if res["slow_startups"]:
+                parts.append("медленные: " + ", ".join(f"{s['app']} (+{s['degradation_ms']} мс)" for s in res["slow_startups"][:5]))
+            self.boot_perf_l.setText("Влияние на запуск: " + ("; ".join(parts) if parts else "событий деградации не найдено"))
+        self.run_async(self.ctx, bootmod.boot_performance, done, lambda e: self.boot_perf_l.setText(f"Boot: {e}"), key="bootperf")
+
+    def show_boot_recommendations(self):
+        items = getattr(self, "_boot_items", None)
+        if items is None:
+            self.refresh_boot()
+            items = getattr(self, "_boot_items", [])
+        recs = bootmod.recommendations(items)
+        self.boot_rec_l.setText("Рекомендации: " + ("; ".join(recs) if recs else "подозрительных или устаревших записей не найдено"))
 
     def on_show(self):
         self.load_net()

@@ -135,6 +135,14 @@ class CommandRouter:
         if m and m.group(1) in _DEV_TOOL_TOKENS:
             return {"status": "DONE", "text": f"Ищу «{m.group(1)}» в окружении разработки.", "action": ("page", "developer_center")}
 
+        # Boot Analyzer / Network Intelligence / Resource Planner — хитрые алиасы на разделы
+        if re.match(r"^(?:проанализируй|анализ)\s+(?:загрузку|запуск|boot|autostart|автозагрузк)", q):
+            return {"status": "DONE", "text": "Открываю Windows Control → Boot Analyzer.", "action": ("page", "windows_control")}
+        if re.match(r"^(?:сетевые\s+соединения|соединения|network|сеть)\b", q):
+            return {"status": "DONE", "text": "Открываю System Monitor → Сеть.", "action": ("page", "system_monitor")}
+        if re.match(r"^(?:ресурсы\s+модели|оценка\s+модели|планер\s+ресурсов|resource\s+planner)", q):
+            return {"status": "DONE", "text": "Открываю AI Command Center → Resource Planner.", "action": ("page", "ai_center")}
+
         # найди <q> — глобальный поиск
         m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)
         if m:
