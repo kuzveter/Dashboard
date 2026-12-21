@@ -4,6 +4,7 @@ skip standard build/VCS directories. Growing-directories history is not accumula
 the UI reports UNKNOWN for it."""
 import logging
 import os
+import sys
 import threading
 from datetime import datetime
 

@@ -3,9 +3,11 @@ ctypes EnumDisplayDevices (monitors), PowerShell Get-CimInstance (memory modules
 printers — one-shot local queries, no network), pycaw (audio endpoints), psutil (CPU/RAM/volumes
 via adapters.system). Data Windows does not provide stays None/'UNKNOWN' — never invented."""
 import json
+import locale
 import logging
 import subprocess
 import sys
+import tempfile
 import time
 
 log = logging.getLogger("nexus.hardware")
@@ -16,14 +18,37 @@ _CIM_TTL_S = 600
 MEM_TYPE_CODES = {20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5", 0: None}
 
 
-def _ps(script: str) -> str | None:
+def _ps(script: str, timeout: int = 20) -> str | None:
+    """Run a local PowerShell one-liner with output redirected to temp FILES, not pipes:
+    after TimeoutExpired we kill the parent, but a grandchild (WMI provider host) may keep
+    a pipe open and block communicate() forever — files make the wait bounded (flaky-hang fix)."""
     if sys.platform != "win32":
         return None
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if hasattr(subprocess, "CREATE_NO_WINDOW") else {}
+    enc = locale.getpreferredencoding(False) or "utf-8"
     try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", script], capture_output=True, text=True, timeout=20, **kw)
-        return r.stdout if r.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired) as e:
+        with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+            try:
+                p = subprocess.Popen(["powershell", "-NoProfile", "-Command", script],
+                                     stdout=out, stderr=err, **kw)
+            except OSError as e:
+                log.warning("powershell spawn failed: %s", e)
+                return None
+            try:
+                p.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                try:
+                    p.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+                log.warning("powershell query timed out after %ss", timeout)
+                return None
+            if p.returncode != 0:
+                return None
+            out.seek(0)
+            return out.read().decode(enc, errors="replace")
+    except OSError as e:
         log.warning("powershell query failed: %s", e)
         return None
 

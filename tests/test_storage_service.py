@@ -1,4 +1,5 @@
 """Storage Intelligence: Scanner — dir sizes and large files (plan Task 1)."""
+import sys
 import threading
 
 from nexus.core.application import AppContext
@@ -95,3 +96,22 @@ def test_duplicates_missing_dir(mini_ctx, tmp_path):
     s = Scanner()
     with pytest.raises(FileNotFoundError):
         s.find_duplicates(str(tmp_path / "gone"))
+
+
+def test_ps_timeout_returns_none_quickly():
+    """Регрессия флаки-висания: powershell-грандчайлд держал пайп после TimeoutExpired."""
+    from nexus.adapters.hardware.queries import _ps
+    import time as _t
+    if sys.platform != "win32":
+        return
+    t0 = _t.monotonic()
+    out = _ps("Start-Sleep -Seconds 30", timeout=0.5)
+    elapsed = _t.monotonic() - t0
+    assert out is None and elapsed < 10
+
+
+def test_ps_normal_output():
+    from nexus.adapters.hardware.queries import _ps
+    if sys.platform != "win32":
+        return
+    assert _ps("Write-Output hello", timeout=15).strip() == "hello"
