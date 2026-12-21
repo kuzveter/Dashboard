@@ -84,3 +84,36 @@ def log_command(ctx, source: str, command: str, status: str, detail: str = "") -
             (datetime.now().isoformat(timespec="seconds"), source, command, status, detail))
     except Exception:
         log.exception("failed to record command history")
+
+
+# ---- extended registry: persistent favorites + history (spec §6.8; plan increment 7 Task 3)
+def get_favorites(ctx) -> list:
+    """Favorite command ids (persisted in settings, no migration)."""
+    return list(ctx.config.get("fav_commands") or [])
+
+
+def is_favorite(ctx, command_id: str) -> bool:
+    return command_id in get_favorites(ctx)
+
+
+def toggle_favorite(ctx, command_id: str) -> bool:
+    """Add/remove a command id from favorites; returns whether it is now favorite. No duplicates."""
+    favs = get_favorites(ctx)
+    if command_id in favs:
+        favs.remove(command_id)
+        now = False
+    else:
+        favs.append(command_id)
+        now = True
+    ctx.config.set("fav_commands", favs)
+    return now
+
+
+def recent_commands(ctx, limit: int = 10) -> list:
+    """Most recent command_history entries (newest first), read-only view source."""
+    try:
+        rows = ctx.db.query("SELECT ts, source, command, status FROM command_history ORDER BY id DESC LIMIT ?", (limit,))
+        return [dict(r) for r in rows]
+    except Exception:
+        log.exception("failed to read command history")
+        return []

@@ -6,9 +6,9 @@ import logging
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QVBoxLayout)
+                               QListWidgetItem, QPushButton, QVBoxLayout)
 
-from nexus.core.commands import log_command
+from nexus.core.commands import get_favorites, log_command, recent_commands, toggle_favorite
 
 log = logging.getLogger("nexus.palette")
 
@@ -26,7 +26,20 @@ class CommandPalette(QDialog):
         self.filter_input = QLineEdit()
         self.filter_input.setPlaceholderText("Команда (Enter — выполнить, Esc — закрыть)…")
         self.filter_input.textChanged.connect(self._refill)
-        lay.addWidget(self.filter_input)
+        top_row = QHBoxLayout()
+        top_row.addWidget(self.filter_input, 1)
+        self.fav_btn = QPushButton("★")
+        self.fav_btn.setToolTip("В избранное / убрать выбранную команду")
+        self.fav_btn.clicked.connect(self.toggle_favorite_current)
+        top_row.addWidget(self.fav_btn)
+        self.hist_btn = QPushButton("История")
+        self.hist_btn.setToolTip("Показать историю команд (только чтение)")
+        self.hist_btn.setCheckable(True)
+        self.hist_btn.toggled.connect(self.toggle_history)
+        top_row.addWidget(self.hist_btn)
+        lay.addLayout(top_row)
+        self._history_mode = False
+        self._history_items: list = []
         self.list = QListWidget()
         self.list.itemActivated.connect(lambda *_: self.execute_current())
         self.list.itemClicked.connect(lambda *_: self.execute_current())
@@ -62,6 +75,9 @@ class CommandPalette(QDialog):
         return bool(getattr(self, "_fallback_text", ""))
 
     def execute_current(self) -> None:
+        if self._history_mode:
+            self.status_line.setText("Просмотр истории (только чтение). Снимите «История», чтобы выполнить команду.")
+            return
         cmd = self.current_command()
         if cmd is None:
             if self.has_router_fallback():
@@ -93,15 +109,44 @@ class CommandPalette(QDialog):
 
     # ---- internals
     def _refill(self) -> None:
+        if self._history_mode:
+            self._fill_history()
+            return
         q = self.filter_input.text().strip().lower()
         self._matches = [c for c in self.registry.all()
                          if not q or q in c.title.lower() or q in c.id.lower() or q in (c.keywords or "").lower()]
+        favs = get_favorites(self.ctx)
+        self._matches.sort(key=lambda c: 0 if c.id in favs else 1)   # stable: избранное наверх
         self.list.clear()
         for c in self._matches:
-            QListWidgetItem(f"[{c.category}] {c.title}", self.list)
+            prefix = "★ " if c.id in favs else ""
+            QListWidgetItem(f"{prefix}[{c.category}] {c.title}", self.list)
         if self._matches:
             self.list.setCurrentRow(0)
         self._fallback_text = q if (not self._matches and q) else ""
         if self._fallback_text:
             QListWidgetItem(f"Выполнить: «{self._fallback_text}» (NEXUS CONTROL)", self.list)
             self.list.setCurrentRow(0)
+
+    def _fill_history(self) -> None:
+        self._matches = []
+        self._fallback_text = ""
+        self._history_items = recent_commands(self.ctx, 20)
+        self.list.clear()
+        for h in self._history_items:
+            QListWidgetItem(f"{h['ts']} — {h['command']} ({h['status']})", self.list)
+        if self.list.count():
+            self.list.setCurrentRow(0)
+
+    def toggle_history(self, checked=None) -> None:
+        self._history_mode = bool(checked) if checked is not None else not self._history_mode
+        self._refill()
+
+    def toggle_favorite_current(self) -> None:
+        cmd = self.current_command()
+        if cmd is None or self._history_mode:
+            self.status_line.setText("Выберите команду для избранного.")
+            return
+        now = toggle_favorite(self.ctx, cmd.id)
+        self.status_line.setText(("В избранном: " if now else "Убрано из избранного: ") + cmd.title)
+        self._refill()
