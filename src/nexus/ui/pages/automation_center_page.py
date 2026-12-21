@@ -223,8 +223,9 @@ class AutomationCenterPage(BasePage):
         if pid is None:
             return
         self.status.setText("Выполнение сценария…")
-        self.ctx.workers.submit(auto.run_profile, self.ctx, pid,
-                                on_result=self._run_done, on_error=self._run_fail)
+        # submit(fn, on_result, on_error, *args): ctx и pid — аргументы run_profile (был баг: ctx/pid
+        # попадали в on_result/on_error → TypeError "multiple values")
+        self.ctx.workers.submit(auto.run_profile, self._run_done, self._run_fail, self.ctx, pid)
 
     def _run_done(self, res: dict) -> None:
         ok_n = sum(1 for r in res["results"] if r["ok"])

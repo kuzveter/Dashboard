@@ -10,6 +10,7 @@ from nexus.core.commands import build_default_registry
 from nexus.core.control import CommandRouter
 from nexus.core.search import global_search
 from nexus.ui.components.command_palette import CommandPalette
+from nexus.ui.components.common import confirm
 from nexus.ui.components.search_popup import GlobalSearchBox, SearchPopup
 from nexus.ui.navigation import NavigationPanel
 from nexus.ui.pages.base import NotImplementedPage
@@ -254,6 +255,30 @@ class MainWindow(QMainWindow):
                 self.search_popup.show_results(results)
             else:
                 self.status.setText(f"Ничего не найдено по запросу «{val}»")
+        elif kind == "run_automation":
+            # NEXUS CONTROL v2: запуск рабочего окружения — опасное действие, confirm до выполнения
+            from nexus.modules.automation_center import service as auto
+            name = f"#{val}"
+            try:
+                rows = self.ctx.db.query("SELECT name FROM automation_profiles WHERE id=?", (val,))
+                if rows:
+                    name = rows[0]["name"]
+            except Exception:
+                log.exception("failed to resolve automation name")
+            if not confirm(self, "Автоматизация",
+                           f"Запустить сценарий «{name}»? Он выполнит разрешённые действия; каждое проходит через PermissionGate."):
+                self.status.setText(f"Сценарий «{name}» отменён")
+                return
+
+            def on_result(res):
+                ok_n = sum(1 for r in res["results"] if r["ok"])
+                self.status.setText(f"Сценарий «{res['name']}»: {ok_n}/{len(res['results'])} шагов выполнено")
+
+            def on_error(msg):
+                self.status.setText(f"Ошибка сценария: {msg}")
+
+            self.ctx.workers.submit(auto.run_profile, on_result, on_error, self.ctx, val)
+            self.status.setText(f"Сценарий «{name}» выполняется…")
 
     def _restore(self):
         self.showNormal(); self.activateWindow()

@@ -142,8 +142,8 @@ class BackupCenterPage(BasePage):
             return
         self._running = True
         self.status.setText("Создание резервной копии…")
-        self.ctx.workers.submit(bs.run_profile, self.ctx.db, pid,
-                                on_result=self._run_done, on_error=self._run_fail)
+        # submit(fn, on_result, on_error, *args): db и pid — аргументы run_profile (был баг: TypeError)
+        self.ctx.workers.submit(bs.run_profile, self._run_done, self._run_fail, self.ctx.db, pid)
 
     def _run_done(self, res: dict) -> None:
         self._running = False
@@ -191,8 +191,9 @@ class BackupCenterPage(BasePage):
                                      "Существующие файлы будут ПЕРЕЗАПИСАНЫ. Продолжить?\n" + dest.text().strip()):
             return
         self.status.setText("Восстановление…")
-        self.ctx.workers.submit(bs.restore, self.ctx.db, arch.text().strip(), dest.text().strip(), overwrite,
-                                on_result=self._restore_done, on_error=self._run_fail)
+        # submit(fn, on_result, on_error, *args): аргументы restore (был баг: TypeError)
+        self.ctx.workers.submit(bs.restore, self._restore_done, self._run_fail,
+                                self.ctx.db, arch.text().strip(), dest.text().strip(), overwrite)
 
     def _restore_done(self, res: dict) -> None:
         self.status.setText(f"Восстановлено файлов: {res['restored']} → {res['dest']}")
