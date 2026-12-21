@@ -30,6 +30,7 @@ MODULE_ALIASES: dict[str, str] = {
     "settings": "настройки настройки параметры",
     "nexus_memory": "базу знаний база знаний память знания заметки",
     "storage_intelligence": "хранилище место диски большие файлы дубликаты дубля",
+    "developer_center": "окружение инструменты разработку разработчик developer окружение python git node пути пути",
 }
 
 _METRIC_WORDS = {"cpu": "cpu", "процессор": "cpu", "про": "cpu", "ram": "ram", "память": "ram",
@@ -119,6 +120,13 @@ class CommandRouter:
         # найди большие файлы — хитрый алиас на Storage Intelligence
         if re.match(r"^(?:найди|покажи)\s+большие\s+файлы", q):
             return {"status": "DONE", "text": "Открываю Storage Intelligence — большие файлы.", "action": ("page", "storage_intelligence")}
+
+        # проверь окружение / где <инструмент> — Environment & Developer Center
+        if re.match(r"^(?:проверь|проверить)\s+(?:окружение|среду|инструменты)", q):
+            return {"status": "DONE", "text": "Открываю Environment & Developer Center — инструменты.", "action": ("page", "developer_center")}
+        m = re.match(r"^где\s+(\w+)", q)
+        if m:
+            return {"status": "DONE", "text": f"Ищу «{m.group(1)}» в окружении разработки.", "action": ("page", "developer_center")}
 
         # найди <q> — глобальный поиск
         m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)

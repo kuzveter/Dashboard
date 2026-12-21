@@ -27,6 +27,7 @@ MODULES: list[ModuleInfo] = [
     ModuleInfo("plugin_manager", "Plugin Manager", 14, "Подключаемые модули и их разрешения", True),
     ModuleInfo("nexus_memory", "Nexus Memory", 15, "Локальная база знаний: заметки, связи, индекс файлов", True),
     ModuleInfo("storage_intelligence", "Storage Intelligence", 15, "Анализ занятого места, большие файлы, дубликаты", True),
+    ModuleInfo("developer_center", "Environment & Developer", 15, "Инструменты разработки, версии, PATH, git-статус проектов", True),
     ModuleInfo("settings", "Settings & Security", 1, "Тема, приватность, данные, журнал действий", True),
 ]
 
