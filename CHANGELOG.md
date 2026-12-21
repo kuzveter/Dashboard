@@ -44,6 +44,13 @@
 - **Вкладка «Зависимости»** в Environment & Developer Center: таблица (Проект, Стек, venv, Требуется, Отсутствуют, Статус) + «Анализировать зависимости» (run_async) + конфликты версий в статусе. Read-only: PATH/среда не изменяются, ничего не устанавливается.
 - **Интеграции**: роутер NEXUS CONTROL («зависимости проекта», «зависимости», «что нужно для проекта» → Environment & Developer). Без миграций БД.
 
+### Добавления (NEXUS CONTROL v2 + расширенный реестр команд, инкремент 7)
+
+- **NEXUS CONTROL v2** (спека 3.0 §6.18): `core/control.py` — ветка «версия <инструмент>» / «проверь версии» (честный отчёт версий из детектора TOOL_SPECS, инъекция detector для тестов; UNAVAILABLE/UNKNOWN/FAILED без выдуманных чисел) и ветка «запусти [рабочее] окружение <name>» (поиск профиля автоматизации: точное/регистр/partial; action ("run_automation", id); роутер не запускает сам). TOOL_NAME_ALIASES (рус/англ → tool id).
+- **run_automation** в `run_search_action`: подтверждение (опасное действие) до запуска, `workers.submit(run_profile, on_result, on_error, ctx, pid)` — execução в пуле, статус «N/M шагов»; каждое действие сценария проходит PermissionGate внутри run_profile.
+- **Расширенный реестр команд** (спека 3.0 §6.8): `core/commands.py` — персистентное избранное (settings "fav_commands", без миграций: get_favorites/is_favorite/toggle_favorite) и история команд (recent_commands из command_history, newest first). Палитра: ★-кнопка (избранное наверх), «История» (read-only просмотр).
+- **Исправлен системный баг конвенции `WorkerPool.submit(fn, on_result, on_error, *args)`**: три вызова передавали аргументы fn позиционно в on_result/on_error → TypeError «multiple values» — кнопки «Запустить» (Automation Center), «Создать копию»/«Восстановить» (Backup Center) были сломаны и не покрыты тестами. Починены все три + регресс-тесты.
+
 ### Изменено
 
 - requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.
