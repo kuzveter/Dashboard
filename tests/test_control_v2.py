@@ -150,13 +150,14 @@ def test_run_automation_resolves_name(window, mini_ctx, qtbot, monkeypatch):
 # ---- drive-by: существующий баг run_now на странице автоматизации (неверная конвенция submit)
 def test_automation_run_now_submits_without_typeerror(window, mini_ctx, qtbot, monkeypatch):
     """Регресс: run_now звал submit(run_profile, ctx, pid, on_result=…, on_error=…) → TypeError
-    (multiple values for on_result). После фикса сценарий запускается корректно."""
+    (multiple values for on_result). После фикса сценарий запускается корректно (с confirm)."""
     page = window.pages["automation_center"]
     mini_ctx.db.execute("INSERT INTO automation_profiles(name, created_at) VALUES(?, ?)",
                         ("S", "2026-12-20T00:00:00"))
     page.reload()
     page.table.selectRow(0)
     import nexus.modules.automation_center.service as auto
+    monkeypatch.setattr("nexus.ui.pages.automation_center_page.confirm", lambda *a, **k: True)
     done = []
     monkeypatch.setattr(auto, "run_profile", lambda ctx, pid: {"name": "S", "results": [{"ok": True, "kind": "x", "detail": ""}]})
     monkeypatch.setattr(page, "_run_done", lambda res: done.append(res))   # без модального info
@@ -164,6 +165,22 @@ def test_automation_run_now_submits_without_typeerror(window, mini_ctx, qtbot, m
     page.run_now()                       # RED до фикса: TypeError при submit
     qtbot.waitUntil(lambda: bool(done), timeout=5000)
     assert done and done[0]["name"] == "S"
+
+
+def test_automation_run_now_confirm_denied(window, mini_ctx, qtbot, monkeypatch):
+    """Finding 3: запуск сценария со страницы — опасное действие, нужен confirm; отклонён → не запускается."""
+    page = window.pages["automation_center"]
+    mini_ctx.db.execute("INSERT INTO automation_profiles(name, created_at) VALUES(?, ?)",
+                        ("S", "2026-12-20T00:00:00"))
+    page.reload()
+    page.table.selectRow(0)
+    import nexus.modules.automation_center.service as auto
+    calls = []
+    monkeypatch.setattr("nexus.ui.pages.automation_center_page.confirm", lambda *a, **k: False)
+    monkeypatch.setattr(auto, "run_profile", lambda ctx, pid: calls.append(pid))
+    page.run_now()
+    assert calls == []                                   # сценарий НЕ запущен
+    assert "отменён" in page.status.text()
 
 
 def test_backup_run_now_submits_without_typeerror(window, mini_ctx, qtbot, monkeypatch):
@@ -181,3 +198,20 @@ def test_backup_run_now_submits_without_typeerror(window, mini_ctx, qtbot, monke
     page.run_now()                       # RED до фикса: TypeError при submit
     qtbot.waitUntil(lambda: bool(done), timeout=5000)
     assert done and done[0]["name"] == "B"
+
+
+def test_workspace_launch_no_name_is_unknown(mini_ctx):
+    """Finding 5: «запусти окружение» без имени → честный UNKNOWN с подсказкой, не «программа не найдена»."""
+    r = CommandRouter(mini_ctx, None)
+    res = r.route("запусти окружение")
+    assert res["status"] == "UNKNOWN" and res["action"] is None
+    assert "название" in res["text"]
+
+
+def test_run_automation_denied_logs_cancelled(window, mini_ctx, qtbot, monkeypatch):
+    """Finding 6: отклонённый запуск записывается в журнал как CANCELLED (не остаётся только DONE из route)."""
+    pid = _profile_row(mini_ctx, "Dev Setup")
+    monkeypatch.setattr("nexus.ui.main_window.confirm", lambda *a, **k: False)
+    window.run_search_action({"action": ("run_automation", pid)})
+    rows = mini_ctx.db.query("SELECT status FROM command_history WHERE source='run_automation'")
+    assert rows and rows[-1]["status"] == "CANCELLED"

@@ -62,7 +62,9 @@ def test_palette_router_fallback(window, mini_ctx, qtbot):
     p.filter_input.setText("запусти калькулятор")
     assert p.has_router_fallback()                    # предложение «Выполнить: …»
     row = mini_ctx.db.query("SELECT command, status FROM command_history WHERE source='nexus_control'")
-    p.execute_current()
+    p.execute_current()                       # execute_router теперь асинхронный (route() в пуле)
+    qtbot.waitUntil(lambda: bool(mini_ctx.db.query(
+        "SELECT command, status FROM command_history WHERE source='nexus_control'")), timeout=5000)
     assert window.current_page != ""                  # окно живо; действие не крэшило
     row2 = mini_ctx.db.query("SELECT command, status FROM command_history WHERE source='nexus_control'")
     assert row2 and row2[-1]["command"].startswith("запусти") and row2[-1]["status"] == "DONE"

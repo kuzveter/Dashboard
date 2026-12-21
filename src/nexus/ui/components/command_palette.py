@@ -97,15 +97,23 @@ class CommandPalette(QDialog):
         self.window.run_search_action({"action": action})
 
     def execute_router(self, text: str) -> None:
-        """NEXUS CONTROL fallback (wired in plan Task 7)."""
-        result = self.router.route(text) if getattr(self, "router", None) else {"status": "UNKNOWN", "text": "", "action": None}
-        if result["status"] == "DONE" and result.get("action"):
-            log_command(self.ctx, "nexus_control", text, "DONE")
-            self.reject()
-            self.window.run_search_action({"action": result["action"]})
-        else:
-            log_command(self.ctx, "nexus_control", text, result["status"], result["text"][:200])
-            self.status_line.setText(result["text"] or "Команда не распознана.")
+        """NEXUS CONTROL fallback — route() runs OFF the GUI thread (version queries probe CLIs
+        and can be slow); the result is delivered back on the GUI thread. route() journals the
+        outcome itself (no double-logging here)."""
+        router = getattr(self, "router", None)
+        if router is None:
+            self.status_line.setText("Команда не распознана.")
+            return
+
+        def done(result):
+            if result["status"] == "DONE" and result.get("action"):
+                self.reject()
+                self.window.run_search_action({"action": result["action"]})
+            else:
+                self.status_line.setText(result["text"] or "Команда не распознана.")
+
+        self.status_line.setText("Обрабатываю команду…")
+        self.ctx.workers.submit(lambda: router.route(text), done, lambda e: self.status_line.setText(f"Ошибка: {e}"))
 
     # ---- internals
     def _refill(self) -> None:

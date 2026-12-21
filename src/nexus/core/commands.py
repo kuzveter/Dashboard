@@ -88,8 +88,12 @@ def log_command(ctx, source: str, command: str, status: str, detail: str = "") -
 
 # ---- extended registry: persistent favorites + history (spec §6.8; plan increment 7 Task 3)
 def get_favorites(ctx) -> list:
-    """Favorite command ids (persisted in settings, no migration)."""
-    return list(ctx.config.get("fav_commands") or [])
+    """Favorite command ids (persisted in settings, no migration). Defensive: a hand-edited
+    non-list config value yields [] rather than a list of characters."""
+    raw = ctx.config.get("fav_commands")
+    if not isinstance(raw, list):
+        return []
+    return [x for x in raw if isinstance(x, str)]
 
 
 def is_favorite(ctx, command_id: str) -> bool:

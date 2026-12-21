@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QApplication, QFrame, QMenu, QSystemTrayIcon, QHB
                                QStackedWidget, QVBoxLayout, QWidget)
 
 from nexus.core import module_registry as reg
-from nexus.core.commands import build_default_registry
+from nexus.core.commands import build_default_registry, log_command
 from nexus.core.control import CommandRouter
 from nexus.core.search import global_search
 from nexus.ui.components.command_palette import CommandPalette
@@ -266,8 +266,10 @@ class MainWindow(QMainWindow):
             except Exception:
                 log.exception("failed to resolve automation name")
             if not confirm(self, "Автоматизация",
-                           f"Запустить сценарий «{name}»? Он выполнит разрешённые действия; каждое проходит через PermissionGate."):
+                           f"Запустить сценарий «{name}»? Действия — из белого списка: запуск программ, открытие папок/проектов/IDE/терминала, резервная копия, уведомление, проверка системы. "
+                           f"Запуск программ журналируется; пошаговых запросов разрешения не будет."):
                 self.status.setText(f"Сценарий «{name}» отменён")
+                log_command(self.ctx, "run_automation", name, "CANCELLED", "пользователь отклонил запуск")
                 return
 
             def on_result(res):

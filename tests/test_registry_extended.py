@@ -43,6 +43,14 @@ def test_recent_commands_order_and_limit(mini_ctx):
     assert len(recent_commands(mini_ctx, limit=5)) == 5
 
 
+def test_get_favorites_non_list_config(mini_ctx):
+    """Finding 8: ручная правка config.json строкой → [] (не список символов); не-строки отфильтровываются."""
+    mini_ctx.config.set("fav_commands", "not-a-list")
+    assert get_favorites(mini_ctx) == []
+    mini_ctx.config.set("fav_commands", ["open:settings", 123, None])
+    assert get_favorites(mini_ctx) == ["open:settings"]
+
+
 def test_palette_favorites_on_top(window, mini_ctx, qtbot):
     toggle_favorite(mini_ctx, "theme_toggle")
     p = window.palette
@@ -69,7 +77,8 @@ def test_palette_history_view(window, mini_ctx, qtbot):
     p.toggle_history()
     assert p.list.count() >= 1
     assert "open:settings" in p.list.item(0).text()
-    # история — только чтение: execute_current не выполняет команду
+    # история — только чтение: execute_current не выполняет команду и сообщает об этом
     before = window.current_page
     p.execute_current()
+    assert "только чтение" in p.status_line.text()
     assert window.current_page == before

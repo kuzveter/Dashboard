@@ -33,11 +33,11 @@ TOOL_NAME_ALIASES = {
     "go": "go", "го": "go",
     "cmake": "cmake", "смейк": "cmake", "цмейк": "cmake",
     "ninja": "ninja", "нина": "ninja",
-    "dotnet": "dotnet", ".net": "dotnet", "dot net": "dotnet",
+    "dotnet": "dotnet", ".net": "dotnet",
     "php": "php", "пхп": "php",
     "docker": "docker", "докер": "docker",
     "nvidia": "nvidia_smi", "cuda": "nvidia_smi", "нвидиа": "nvidia_smi",
-    "msvc": "msvc", "visual studio": "msvc", "визуал студио": "msvc",
+    "msvc": "msvc",
 }
 
 
@@ -199,6 +199,9 @@ class CommandRouter:
             if prof:
                 return {"status": "DONE", "text": f"Запускаю окружение «{prof['name']}»", "action": ("run_automation", prof["id"])}
             return {"status": "UNKNOWN", "text": f"Окружение «{name}» не найдено в Automation Center.", "action": None}
+        # «запусти окружение» без имени — честный UNKNOWN, не «программа не найдена»
+        if re.match(r"^(?:запусти|запустить)\s+(?:рабочее\s+|рабочую\s+)?окружение$", q):
+            return {"status": "UNKNOWN", "text": "Укажите название окружения, например: запусти окружение Dev Setup.", "action": None}
 
         # запусти <приложение>
         m = re.match(r"^(?:запусти|запустить|открой приложение)\s+(.+)$", q)

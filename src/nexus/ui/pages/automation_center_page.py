@@ -222,6 +222,11 @@ class AutomationCenterPage(BasePage):
         pid = self._selected()
         if pid is None:
             return
+        prof = self.store.profile(pid)
+        if not confirm(self, "Запуск сценария",
+                       f"Запустить сценарий «{prof['name']}»? Действия — из белого списка; запуск программ журналируется."):
+            self.status.setText(f"Сценарий «{prof['name']}» отменён")
+            return
         self.status.setText("Выполнение сценария…")
         # submit(fn, on_result, on_error, *args): ctx и pid — аргументы run_profile (был баг: ctx/pid
         # попадали в on_result/on_error → TypeError "multiple values")
