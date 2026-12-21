@@ -80,6 +80,8 @@ def analyze_project(project: dict, tools_by_id: dict, msvc_found: bool) -> dict:
         compilers.append({"compiler": "rustc", "available": bool(tools_by_id.get("rustc", {}).get("found"))})
     if not stack:
         status = "no-stack"
+    elif not required:
+        status = "no-tools"          # стек есть, но проверяемых инструментов нет (напр. Unity) — не «ok"
     elif not missing:
         status = "ok"
     elif available:

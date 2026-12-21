@@ -180,7 +180,7 @@ class DeveloperCenterPage(BasePage):
         l.addWidget(QLabel("Только анализ: PATH и среда не изменяются, ничего не устанавливается."))
         self.tabs.addTab(w, "Зависимости")
 
-    _DEP_STATUS = {"ok": "всё есть", "partial": "частично", "missing": "не хватает", "no-stack": "стек не определён"}
+    _DEP_STATUS = {"ok": "всё есть", "partial": "частично", "missing": "не хватает", "no-stack": "стек не определён", "no-tools": "не проверяется"}
 
     def refresh_deps(self):
         def work():

@@ -80,3 +80,10 @@ def test_router_dependency_commands(mini_ctx):
 def test_developer_center_still_builds(window, mini_ctx):
     window.show_page("developer_center")
     assert window.stack.currentWidget() is window.pages["developer_center"]
+
+
+def test_router_open_dependencies(mini_ctx):
+    """Finding 3: «открой зависимости» → developer_center (через алиас)."""
+    from nexus.core.control import CommandRouter
+    r = CommandRouter(mini_ctx, None)
+    assert r.route("открой зависимости")["action"] == ("page", "developer_center")

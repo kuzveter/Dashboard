@@ -37,7 +37,7 @@ MODULE_ALIASES: dict[str, str] = {
     "settings": "настройки настройки параметры",
     "nexus_memory": "базу знаний база знаний память знания заметки",
     "storage_intelligence": "хранилище место диски большие файлы дубликаты дубля",
-    "developer_center": "окружение инструменты разработку разработчик developer окружение python git node пути пути",
+    "developer_center": "окружение инструменты разработку разработчик developer окружение python git node пути пути зависимости",
 }
 
 _METRIC_WORDS = {"cpu": "cpu", "процессор": "cpu", "про": "cpu", "ram": "ram", "память": "ram",
@@ -142,7 +142,7 @@ class CommandRouter:
             return {"status": "DONE", "text": "Открываю System Monitor → Сеть.", "action": ("page", "system_monitor")}
         if re.match(r"^(?:ресурсы\s+модели|оценка\s+модели|планер\s+ресурсов|resource\s+planner)", q):
             return {"status": "DONE", "text": "Открываю AI Command Center → Resource Planner.", "action": ("page", "ai_center")}
-        if re.match(r"^(?:зависимости|зависимости\s+проекта|что\s+нужно\s+для\s+проекта|dependency)", q):
+        if re.match(r"^(?:зависимости|что\s+нужно\s+для\s+проекта|dependency)", q):
             return {"status": "DONE", "text": "Открываю Environment & Developer Center → Зависимости.", "action": ("page", "developer_center")}
 
         # найди <q> — глобальный поиск

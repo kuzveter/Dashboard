@@ -95,3 +95,16 @@ def test_version_conflicts_failed_version_skipped():
     res = di.version_conflicts(dups, runner)
     # только один путь дал версию → distintos < 2 → не конфликт
     assert res == []
+
+
+def test_analyze_project_unity_no_tools_not_ok():
+    """Finding 1 (Important): Unity (пустой required) — не «ok/всё есть», а «no-tools»."""
+    res = di.analyze_project({"name": "u", "path": "/tmp/u", "techs": ["Unity"]}, _tools(), msvc_found=False)
+    assert res["status"] == "no-tools"          # NEXUS не может проверить Unity-инструменты
+    assert res["required"] == []
+
+
+def test_analyze_project_docker_only():
+    """Docker → docker tool; if found → ok, if not → missing (не no-tools)."""
+    res = di.analyze_project({"name": "d", "path": "/d", "techs": ["Docker"]}, _tools(docker=True), msvc_found=False)
+    assert res["status"] == "ok" and res["required"] == ["docker"]
