@@ -24,6 +24,12 @@
 - **Страница Storage Intelligence**: «Обзор» (размеры подкаталогов + итог; «растущие каталоги» — честный UNKNOWN, история сканов не накапливается), «Большие файлы» (порог, топ, открытие расположения), «Дубликаты» (группы с суммарным «лишним» объёмом, отмена, guard от параллельного запуска). Всё через workers.stream/run_async — GUI не блокируется.
 - **Интеграции**: раздел в навигации (registry), NEXUS CONTROL («найди большие файлы», «открой хранилище»), Command Palette. Без миграций БД.
 
+### Добавления (ENVIRONMENT & DEVELOPER CENTER, инкремент 4)
+
+- **Environment & Developer Center** (спека 3.0 §6.4/§6.9/§6.10): `adapters/development.py` — детекция инструментов разработки (Python, pip, Git, Node.js, npm, Java, Maven, Gradle, Cargo, Rustc, CMake, Ninja, .NET, NVIDIA SMI, MSVC через vswhere): путь, версия из фактического вывода CLI, статус OK/UNKNOWN/UNAVAILABLE, источник PATH/registry; bounded CLI-runner (временные файлы + kill по таймауту, паттерн `_ps` — урок NEX-10); анализ PATH с дубликатами отслеживаемых exe; git-статус проектов (ветка, изменённые файлы, ahead/behind, последний коммит; не-репозиторий — честный статус).
+- **Страница «Environment & Developer»**: «Инструменты» (детекция + конфликты PATH), «Проекты» (git-статус async, быстрый запуск терминала/VS Code/папки — только явное действие, журнал в activity_log), «PATH» (записи + дубликаты). Read-only: ничего не устанавливается, не удаляется, PATH не изменяется.
+- **Интеграции**: раздел в навигации, NEXUS CONTROL («проверь окружение», «где <инструмент>», «открой инструменты»), Command Palette. Без миграций БД.
+
 ### Изменено
 
 - requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.
