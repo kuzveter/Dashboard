@@ -142,6 +142,8 @@ class CommandRouter:
             return {"status": "DONE", "text": "Открываю System Monitor → Сеть.", "action": ("page", "system_monitor")}
         if re.match(r"^(?:ресурсы\s+модели|оценка\s+модели|планер\s+ресурсов|resource\s+planner)", q):
             return {"status": "DONE", "text": "Открываю AI Command Center → Resource Planner.", "action": ("page", "ai_center")}
+        if re.match(r"^(?:зависимости|зависимости\s+проекта|что\s+нужно\s+для\s+проекта|dependency)", q):
+            return {"status": "DONE", "text": "Открываю Environment & Developer Center → Зависимости.", "action": ("page", "developer_center")}
 
         # найди <q> — глобальный поиск
         m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)

@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QTabWidget, QVB
 
 from nexus.adapters import development as dev
 from nexus.adapters import platform_utils as pu
+from nexus.modules.dependency_intelligence import service as di
 from nexus.ui.components.common import button_row, fill_table, info, make_table, selected_data
 from nexus.ui.pages.base import BasePage
 
@@ -18,6 +19,7 @@ class DeveloperCenterPage(BasePage):
         self._build_tools()
         self._build_projects()
         self._build_path()
+        self._build_deps()
 
     # ================= Инструменты =================
     def _build_tools(self):
@@ -167,3 +169,41 @@ class DeveloperCenterPage(BasePage):
             self.path_l.setText(f"Записей PATH: {len(conf['entries'])} · дубликатов отслеживаемых exe: {len(conf['duplicates'])}"
                                 + (" (" + ", ".join(sorted(dup_names)) + ")" if dup_names else ""))
         self.run_async(self.ctx, dev.path_conflicts, done, lambda e: self.path_l.setText(f"Ошибка: {e}"), key="path")
+
+    # ================= Зависимости (Dependency Intelligence, spec §6.4) =================
+    def _build_deps(self):
+        w = QWidget(); l = QVBoxLayout(w)
+        self.deps_t = make_table(["Проект", "Стек", "venv", "Требуется", "Отсутствуют", "Статус"]); l.addWidget(self.deps_t, 1)
+        self.deps_l = QLabel("Зависимости не анализировались. Стек проекта берётся из Project Station; инструменты — из детекции PATH/реестра.")
+        self.deps_l.setObjectName("muted"); self.deps_l.setWordWrap(True); l.addWidget(self.deps_l)
+        l.addLayout(button_row(("Анализировать зависимости", self.refresh_deps),))
+        l.addWidget(QLabel("Только анализ: PATH и среда не изменяются, ничего не устанавливается."))
+        self.tabs.addTab(w, "Зависимости")
+
+    _DEP_STATUS = {"ok": "всё есть", "partial": "частично", "missing": "не хватает", "no-stack": "стек не определён"}
+
+    def refresh_deps(self):
+        def work():
+            projects = [dict(p) for p in self.ctx.projects.list()]
+            tools = dev.detect_all()
+            msvc = dev.detect_msvc()
+            dups = dev.path_conflicts()["duplicates"]
+            report = di.dependency_report(projects, tools, msvc)
+            conflicts = di.version_conflicts(dups, dev.run_cli)
+            return report, conflicts
+
+        def done(payload):
+            report, conflicts = payload
+            fill_table(self.deps_t, [[r["name"] or "—", ", ".join(r["stack"]) or "—",
+                                      (r["venv"] or {}).get("kind", "—") if r["venv"] else "—",
+                                      ", ".join(r["required"]) or "—",
+                                      ", ".join(r["missing"]) or "нет",
+                                      self._DEP_STATUS.get(r["status"], r["status"])] for r in report])
+            n_miss = sum(len(r["missing"]) for r in report)
+            text = f"Проектов: {len(report)} · недостающих инструментов: {n_miss}"
+            if conflicts:
+                text += " · конфликты версий: " + ", ".join(c["tool"] for c in conflicts)
+            self.deps_l.setText(text)
+
+        self.deps_l.setText("Анализ зависимостей…")
+        self.run_async(self.ctx, work, done, lambda e: self.deps_l.setText(f"Зависимости: {e}"), key="deps")

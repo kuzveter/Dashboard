@@ -86,8 +86,8 @@ def analyze_project(project: dict, tools_by_id: dict, msvc_found: bool) -> dict:
         status = "partial"
     else:
         status = "missing"
-    return {"stack": stack, "venv": venv, "required": required, "available": available,
-            "missing": missing, "compilers": compilers, "status": status}
+    return {"name": project.get("name"), "stack": stack, "venv": venv, "required": required,
+            "available": available, "missing": missing, "compilers": compilers, "status": status}
 
 
 def dependency_report(projects: list, tools, msvc: dict) -> list:
