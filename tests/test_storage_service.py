@@ -54,7 +54,8 @@ def test_cancelled_before_start(mini_ctx, workdir):
     s = Scanner()
     cancel = threading.Event(); cancel.set()
     assert s.large_files(str(workdir), cancel=cancel) == []
-    assert s.dir_sizes(str(workdir), cancel=cancel) == {}
+    res = s.dir_sizes(str(workdir), cancel=cancel)
+    assert res.get("_cancelled") is True               # частичные данные с честным флагом
 
 
 def test_missing_directory_is_honest(mini_ctx, tmp_path):

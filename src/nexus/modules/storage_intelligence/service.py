@@ -32,33 +32,43 @@ class Scanner:
     """Read-only disk usage analysis. Results are honest: unreadable entries are
     skipped and reported, cancelled walks return partial data with cancelled=True."""
 
-    def _walk(self, root: str, cancel=None, skip_dirs=None):
-        for dirpath, dirnames, filenames in os.walk(root):
+    def _walk(self, root: str, cancel=None, skip_dirs=None, onerror=None):
+        for dirpath, dirnames, filenames in os.walk(root, onerror=onerror):
             dirnames[:] = [d for d in dirnames if d not in EXCLUDES and d not in (skip_dirs or [])]
             if _is_cancelled(cancel):
                 return
             yield dirpath, filenames
 
     def dir_sizes(self, root: str, cancel=None, skip_dirs=None, on_batch=None) -> dict:
-        """Top-level subdirectory sizes (recursive). Skipped dirs are reported in '_skipped'."""
+        """Top-level subdirectory sizes (recursive). Cancel returns partial data with
+        '_cancelled': True; access errors and user skips are listed in '_skipped'."""
         root = _check_root(root)
         if _is_cancelled(cancel):
-            return {}
+            return {"_cancelled": True}
         skip_names = {os.path.basename(os.path.normpath(d)) for d in (skip_dirs or [])}
         sizes: dict[str, int] = {}
         skipped: list[str] = []
-        top = [d for d in os.listdir(root) if os.path.isdir(os.path.join(root, d)) and d not in EXCLUDES and d not in skip_names]
+        try:
+            entries = os.listdir(root)
+        except OSError as e:
+            skipped.append(f"{root}: {e}")
+            entries = []
+        top = [d for d in entries if os.path.isdir(os.path.join(root, d)) and d not in EXCLUDES and d not in skip_names]
         skipped += [os.path.join(root, d) for d in sorted(skip_names) if os.path.isdir(os.path.join(root, d))]
         for d in top:
             total = 0
-            for dirpath, filenames in self._walk(os.path.join(root, d), cancel):
+            for dirpath, filenames in self._walk(os.path.join(root, d), cancel, onerror=lambda e: skipped.append(str(getattr(e, "filename", None) or e))):
                 for name in filenames:
                     try:
                         total += os.stat(os.path.join(dirpath, name)).st_size
                     except OSError:
                         continue          # исчез при обходе — пропуск, не выдумка
             if _is_cancelled(cancel):
-                return {}
+                res = {k: sizes[k] for k in sorted(sizes, key=sizes.get, reverse=True)}
+                res["_cancelled"] = True
+                if skipped:
+                    res["_skipped"] = skipped
+                return res
             sizes[d] = total
             if on_batch is not None:
                 on_batch(dict(sizes))
@@ -81,20 +91,28 @@ class Scanner:
     def large_files(self, root: str, min_mb: float = 100, top: int = 50, cancel=None) -> list[dict]:
         root = _check_root(root)
         min_bytes = int(min_mb * 1024 * 1024)
-        found: list[dict] = []
+        import heapq
+        found: list[dict] = []          # bounded top (review fix 5): heap, не весь список
+        heap: list[tuple[int, str, int, str]] = []
         for dirpath, filenames in self._walk(root, cancel):
             for name in filenames:
                 if _is_cancelled(cancel):
-                    return sorted(found, key=lambda r: -r["size_bytes"])[:top]
+                    break
                 full = os.path.join(dirpath, name)
                 try:
                     st = os.stat(full)
                 except OSError:
                     continue
                 if st.st_size >= min_bytes:
-                    found.append({"path": full, "size_bytes": st.st_size,
-                                  "mtime": datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")})
-        return sorted(found, key=lambda r: -r["size_bytes"])[:top]
+                    entry = (st.st_size, full, st.st_mtime)
+                    if len(heap) < top:
+                        heapq.heappush(heap, entry)
+                    elif st.st_size > heap[0][0]:
+                        heapq.heapreplace(heap, entry)
+        rows = sorted(heap, key=lambda e: -e[0])
+        found = [{"path": p, "size_bytes": s, "mtime": datetime.fromtimestamp(m).isoformat(timespec="seconds")}
+                 for s, p, m in rows]
+        return found
 
     # ---- duplicates (on-demand only; spec 6.1: streaming hash, never auto-delete)
     def find_duplicates(self, root: str, cancel=None, on_progress=None,
@@ -102,8 +120,8 @@ class Scanner:
         root = _check_root(root)
         if _is_cancelled(cancel):
             return {"groups": [], "scanned_files": 0, "cancelled": True, "wasted_bytes": 0}
-        # шаг 1: группировка по размеру (пустые файлы не считаем дубликатами)
-        by_size: dict[int, list[str]] = {}
+        # шаг 1: группировка по размеру (только счётчики — пути не держим в памяти, review fix 4)
+        by_size: dict[int, int] = {}
         scanned = 0
         for dirpath, filenames in self._walk(root, cancel):
             for name in filenames:
@@ -116,32 +134,58 @@ class Scanner:
                     continue
                 scanned += 1
                 if st.st_size > 0:
-                    by_size.setdefault(st.st_size, []).append(full)
+                    by_size[st.st_size] = by_size.get(st.st_size, 0) + 1
                 if on_progress is not None:
                     on_progress(scanned)
-        # шаг 2: хешируем только группы-кандидаты (потоково, чанками)
+        # шаг 2: пути собираем только для размеров-кандидатов; хешируем потоково чанками
         groups: list[list[dict]] = []
         wasted = 0
-        for size, paths in sorted(by_size.items(), key=lambda kv: -kv[0]):
-            if _is_cancelled(cancel):
-                break
-            if len(paths) < 2:
-                continue
-            by_hash: dict[str, list[str]] = {}
-            for full in paths:
-                digest = self._hash_file(full, cancel, hash_chunk)
+        skipped: list[str] = []
+        candidate_sizes = {size for size, n in by_size.items() if n >= 2}
+        if candidate_sizes and not _is_cancelled(cancel):
+            paths_by_size: dict[int, list[str]] = {size: [] for size in candidate_sizes}
+            for dirpath, filenames in self._walk(root, cancel):
+                for name in filenames:
+                    if _is_cancelled(cancel):
+                        break
+                    full = os.path.join(dirpath, name)
+                    try:
+                        st = os.stat(full)
+                    except OSError:
+                        continue
+                    if st.st_size in paths_by_size:
+                        paths_by_size[st.st_size].append(full)
+            for size, paths in sorted(paths_by_size.items(), key=lambda kv: -kv[0]):
                 if _is_cancelled(cancel):
                     break
-                if digest is None:
-                    continue                  # файл исчез/изменился — честный пропуск
-                by_hash.setdefault(digest, []).append(full)
-            for files in by_hash.values():
-                if len(files) >= 2:
-                    groups.append([{"path": p, "size_bytes": size} for p in sorted(files)])
-                    wasted += size * (len(files) - 1)
+                if len(paths) < 2:
+                    continue
+                by_hash: dict[str, list[str]] = {}
+                for full in paths:
+                    digest = self._hash_file(full, cancel, hash_chunk)
+                    if _is_cancelled(cancel):
+                        break
+                    if digest is None:
+                        continue                  # файл исчез/изменился — честный пропуск
+                    try:
+                        actual = os.stat(full).st_size
+                    except OSError:
+                        skipped.append(full)
+                        continue
+                    if actual != size:            # TOCTOU: размер изменился между stat и хешированием
+                        skipped.append(full)
+                        continue
+                    by_hash.setdefault(digest, []).append(full)
+                for files in by_hash.values():
+                    if len(files) >= 2:
+                        groups.append([{"path": p, "size_bytes": size} for p in sorted(files)])
+                        wasted += size * (len(files) - 1)
         groups.sort(key=lambda g: -(g[0]["size_bytes"] * (len(g) - 1)))
-        return {"groups": groups, "scanned_files": scanned, "cancelled": _is_cancelled(cancel),
-                "wasted_bytes": wasted}
+        res = {"groups": groups, "scanned_files": scanned, "cancelled": _is_cancelled(cancel),
+               "wasted_bytes": wasted}
+        if skipped:
+            res["skipped"] = skipped
+        return res
 
     @staticmethod
     def _hash_file(full: str, cancel=None, chunk: int = 1024 * 1024) -> str | None:

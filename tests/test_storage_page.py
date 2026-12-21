@@ -75,9 +75,12 @@ def test_duplicates_guard(window, mini_ctx, qtbot, tmp_path):
     page.tabs.setCurrentIndex(2)
     page.dup_dir.setText(str(root))
     inflight = threading.Event()
-    page._dup_cancel = inflight
+    page._dup_running = True
+    page._dup_cancel = threading.Event()
     page.run_duplicates_ui(str(root))
     assert "уже" in page.dup_status.text()
+    page._dup_running = False
+    page._dup_cancel.set()
 
 
 def test_router_and_registry(mini_ctx):

@@ -1,6 +1,7 @@
 """Storage Intelligence page (spec 3.0 §6.1; plan increment 3 Task 3) — read-only:
 overview, large files, duplicates. No file deletion anywhere."""
 import os
+import threading
 
 from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel,
                                QLineEdit, QPushButton, QTabWidget, QTableWidget, QVBoxLayout, QWidget)
@@ -61,10 +62,16 @@ class StoragePage(BasePage):
             return
 
         def done(res):
-            if "_skipped" in res:
-                res.pop("_skipped")
+            skipped = res.pop("_skipped", [])
+            cancelled = res.pop("_cancelled", False)
+            total = sum(res.values())
             fill_table(self.overview_t, [[k, _fmt_size(v)] for k, v in res.items()])
-            self.overview_l.setText(f"Итог по подкаталогам: {len(res)} шт. · Содержимое не читается, только размеры.")
+            text = f"Сумма подкаталогов: {_fmt_size(total)} (файлы в корне не учтены) · содержимое не читается, только размеры."
+            if skipped:
+                text += f" Пропущено каталогов: {len(skipped)}."
+            if cancelled:
+                text += " · ПРЕРВАН"
+            self.overview_l.setText(text)
 
         self.run_async(self.ctx, lambda: self.scanner.dir_sizes(root), done,
                        lambda e: self.overview_l.setText(f"Ошибка: {e}"), key="overview")
@@ -100,14 +107,25 @@ class StoragePage(BasePage):
         root = self.large_dir.text().strip()
         if not root:
             return
+        if getattr(self, "_cancel_large", None) is not None and not self._cancel_large.is_set():
+            self.large_l.setText("Поиск уже выполняется…")
+            return
+        self._cancel_large = threading.Event()
+        cancel = self._cancel_large
 
         def done(rows):
             fill_table(self.large_t, [[r["path"], _fmt_size(r["size_bytes"]), r["mtime"]] for r in rows],
                        user_data=[r["path"] for r in rows])
-            self.large_l.setText(f"Найдено: {len(rows)} файлов ≥ {self.large_min.value():g} МБ")
+            text = f"Найдено: {len(rows)} файлов ≥ {self.large_min.value():g} МБ"
+            if cancel.is_set():
+                text += " · ПРЕРВАН"
+            self.large_l.setText(text)
 
-        self.run_async(self.ctx, lambda: self.scanner.large_files(root, min_mb=self.large_min.value()),
-                       done, lambda e: self.large_l.setText(f"Ошибка: {e}"), key="large")
+        self.ctx.workers.stream(
+            lambda c: [self.scanner.large_files(root, min_mb=self.large_min.value(), cancel=c)],
+            on_batch=lambda items: done(items[0]),
+            on_error=lambda e: self.large_l.setText(f"Ошибка: {e}"),
+            batch=1)
 
     def _open_selected(self):
         t = self.overview_t if self.tabs.currentIndex() == 0 else self.large_t
@@ -143,7 +161,10 @@ class StoragePage(BasePage):
             self.dup_dir.setText(d)
 
     def _cancel_key(self, key: str):
-        cancel = getattr(self, f"_cancel_{key}", None)
+        if key == "dup":
+            cancel = getattr(self, "_dup_cancel", None)
+        else:
+            cancel = getattr(self, f"_cancel_{key}", None)
         if cancel is not None:
             cancel.set()
 
@@ -153,17 +174,22 @@ class StoragePage(BasePage):
         if not root:
             self.dup_status.setText("Укажите каталог для поиска дубликатов.")
             return
-        cancel = getattr(self, "_dup_cancel", None)
-        if cancel is not None and not cancel.is_set():
+        if getattr(self, "_dup_running", False):
             self.dup_status.setText("Поиск дубликатов уже выполняется — отмените его или дождитесь завершения.")
             return
-        self._dup_cancel = self.ctx.workers.stream(
+        self._dup_running = True
+        self._dup_cancel = threading.Event()
+        self.ctx.workers.stream(
             lambda cancel: [self.scanner.find_duplicates(root, cancel=cancel,
                                                         on_progress=lambda n: self._dup_progress(n))],
             on_batch=self._dup_batch,
             on_done=self._dup_done,
-            on_error=lambda e: self.dup_status.setText(f"Ошибка: {e}"),
+            on_error=self._dup_error,
             batch=1)
+
+    def _dup_error(self, e):
+        self._dup_running = False
+        self.dup_status.setText(f"Ошибка: {e}")
 
     def _dup_progress(self, n: int):
         # вызывается из рабочего потока — только лёгкое состояние, без виджетов
@@ -172,6 +198,7 @@ class StoragePage(BasePage):
     def _dup_batch(self, items):
         res = items[0]
         self._last_dup = res
+        self._dup_running = False
         rows = []
         for gi, group in enumerate(res["groups"], 1):
             for f in group:
