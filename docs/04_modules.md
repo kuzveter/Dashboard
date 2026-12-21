@@ -24,3 +24,8 @@ Command Center, System Monitor, Application Hub, Project Station, AI Command Cen
 - **Boot Analyzer** (Windows Control): анализ автозагрузки — наличие exe, класс расположения, достоверность; влияние на запуск из event log Diagnostics-Performance (честный UNKNOWN при отсутствии прав); рекомендации без автодействий.
 - **Network Intelligence** (System Monitor): активные соединения с именами процессов, прослушиваемые порты, трафик адаптеров; только просмотр, без сканирования и перехвата трафика.
 - **Resource Planner** (AI Command Center): метаданные GGUF → честные ОЦЕНКИ VRAM/RAM (вес + KV-кэш + накладные), возможность GPU/CPU-запуска; не-GGUF/нет размера → UNKNOWN; модель не запускается.
+
+
+## Dependency Intelligence — углубление (инкремент 6)
+
+Связь инструментов с проектами (спека §6.4): стек проекта (Project Station `techs`) сопоставляется с требуемыми инструментами/компиляторами (`TECH_TOOLS`); детект venv только через filesystem (pyvenv.cfg / Scripts/python.exe); отсутствующие компоненты и компиляторы (MSVC/CMake/rustc) честно помечаются; конфликты версий в PATH — для дубликатов сравнение версий через bounded runner. Вкладка «Зависимости» в Environment & Developer Center. Read-only: PATH/среда не изменяются, ничего не устанавливается; непокрытые детектором инструменты не заявляются «отсутствующими».

@@ -37,6 +37,13 @@
 - **Resource Planner** (спека 3.0 §6.11): `modules/resource_planner/service.py` — парсинг метаданных GGUF (архитектура, block_count, embedding_length, head_count[_kv], key_length) и честные ОЦЕНКИ VRAM/RAM (вес файла + KV-кэш из метаданных + накладные расходы), возможность GPU/CPU-запуска с ограничениями; не-GGUF/нет размера → UNKNOWN с объяснением; модель не запускается. Вкладка «Resource Planner» в AI Command Center.
 - **Интеграции**: роутер NEXUS CONTROL («проанализируй загрузку»→Windows Control, «сетевые соединения»→System Monitor, «ресурсы модели»→AI Center). Без миграций БД, без новых пунктов навигации (вкладки в существующих разделах, спека §4).
 
+### Добавления (DEPENDENCY INTELLIGENCE — углубление, инкремент 6)
+
+- **Dependency Intelligence** (спека 3.0 §6.4): `modules/dependency_intelligence/service.py` — связь стек-маркеров проекта (Project Station `techs`) с инструментами/компиляторами: `TECH_TOOLS` (Python→python+pip, JavaScript→node+npm, Java→java, C++→cmake+msvc, Rust→cargo+rustc, Go→go, PHP→php, Docker→docker, Git→git), `find_venv` (filesystem-only: pyvenv.cfg / Scripts/python.exe, без запуска интерпретатора), `analyze_project` (available/missing/compilers, честные статусы ok/partial/missing/no-stack), `dependency_report`, `version_conflicts` (для дубликатов PATH: версии через bounded runner, 2+ различных → конфликт).
+- **TOOL_SPECS расширен** go/php/docker (`adapters/development.py`) — непокрытые инструменты не заявляются «отсутствующими».
+- **Вкладка «Зависимости»** в Environment & Developer Center: таблица (Проект, Стек, venv, Требуется, Отсутствуют, Статус) + «Анализировать зависимости» (run_async) + конфликты версий в статусе. Read-only: PATH/среда не изменяются, ничего не устанавливается.
+- **Интеграции**: роутер NEXUS CONTROL («зависимости проекта», «зависимости», «что нужно для проекта» → Environment & Developer). Без миграций БД.
+
 ### Изменено
 
 - requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.
