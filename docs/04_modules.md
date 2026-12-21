@@ -16,3 +16,11 @@ Command Center, System Monitor, Application Hub, Project Station, AI Command Cen
 ## Environment & Developer Center (17)
 
 Единый раздел спецификаций §6.4/§6.9/§6.10: детекция инструментов разработки (Python, pip, Git, Node.js, npm, Java, Maven, Gradle, Cargo, Rustc, CMake, Ninja, .NET, NVIDIA SMI, MSVC через vswhere) — путь, версия из фактического вывода CLI, статус, источник; анализ PATH с дубликатами отслеживаемых exe (PATH не изменяется); git-статус проектов (ветка, изменённые файлы, ahead/behind, последний коммит; не-репозитории — честный статус); быстрый запуск терминала, VS Code и папки проекта — только явное действие пользователя, с записью в журнал. Read-only по инструментам.
+
+
+## Boot Analyzer / Network Intelligence / Resource Planner (инкремент 5)
+
+Три подсистемы Release 3.0 как вкладки в существующих разделах (спека §4):
+- **Boot Analyzer** (Windows Control): анализ автозагрузки — наличие exe, класс расположения, достоверность; влияние на запуск из event log Diagnostics-Performance (честный UNKNOWN при отсутствии прав); рекомендации без автодействий.
+- **Network Intelligence** (System Monitor): активные соединения с именами процессов, прослушиваемые порты, трафик адаптеров; только просмотр, без сканирования и перехвата трафика.
+- **Resource Planner** (AI Command Center): метаданные GGUF → честные ОЦЕНКИ VRAM/RAM (вес + KV-кэш + накладные), возможность GPU/CPU-запуска; не-GGUF/нет размера → UNKNOWN; модель не запускается.

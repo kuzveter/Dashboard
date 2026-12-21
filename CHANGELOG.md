@@ -30,6 +30,13 @@
 - **Страница «Environment & Developer»**: «Инструменты» (детекция + конфликты PATH), «Проекты» (git-статус async, быстрый запуск терминала/VS Code/папки — только явное действие, журнал в activity_log), «PATH» (записи + дубликаты). Read-only: ничего не устанавливается, не удаляется, PATH не изменяется.
 - **Интеграции**: раздел в навигации, NEXUS CONTROL («проверь окружение», «где <инструмент>», «открой инструменты»), Command Palette. Без миграций БД.
 
+### Добавления (BOOT ANALYZER / NETWORK INTELLIGENCE / RESOURCE PLANNER, инкремент 5)
+
+- **Boot Analyzer** (спека 3.0 §6.3): `adapters/boot_analyzer.py` — анализ автозагрузки (наличие exe, класс расположения system/user/suspicious, достоверность) + влияние на запуск из event log Microsoft-Windows-Diagnostics-Performance (события 100/101/102) с честным «недоступно» при отсутствии прав; рекомендации без автоматических действий. Вкладка «Boot Analyzer» в Windows Control.
+- **Network Intelligence** (спека 3.0 §6.12): `adapters/network_intel.py` — активные соединения (psutil.net_connections + имена процессов, честный пропуск при AccessDenied), прослушиваемые порты, трафик адаптеров (net_io_counters pernic); только просмотр, без сканирования устройств и перехвата трафика. Вкладка «Сеть» в System Monitor.
+- **Resource Planner** (спека 3.0 §6.11): `modules/resource_planner/service.py` — парсинг метаданных GGUF (архитектура, block_count, embedding_length, head_count[_kv], key_length) и честные ОЦЕНКИ VRAM/RAM (вес файла + KV-кэш из метаданных + накладные расходы), возможность GPU/CPU-запуска с ограничениями; не-GGUF/нет размера → UNKNOWN с объяснением; модель не запускается. Вкладка «Resource Planner» в AI Command Center.
+- **Интеграции**: роутер NEXUS CONTROL («проанализируй загрузку»→Windows Control, «сетевые соединения»→System Monitor, «ресурсы модели»→AI Center). Без миграций БД, без новых пунктов навигации (вкладки в существующих разделах, спека §4).
+
 ### Изменено
 
 - requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.
