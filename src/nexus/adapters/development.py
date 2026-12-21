@@ -59,6 +59,9 @@ TOOL_SPECS = [
     {"id": "cmake", "title": "CMake", "exe": ["cmake"], "version_arg": ["--version"]},
     {"id": "ninja", "title": "Ninja", "exe": ["ninja"], "version_arg": ["--version"]},
     {"id": "dotnet", "title": ".NET SDK", "exe": ["dotnet"], "version_arg": ["--version"]},
+    {"id": "go", "title": "Go", "exe": ["go"], "version_arg": ["version"]},
+    {"id": "php", "title": "PHP", "exe": ["php"], "version_arg": ["--version"]},
+    {"id": "docker", "title": "Docker", "exe": ["docker"], "version_arg": ["--version"]},
     {"id": "nvidia_smi", "title": "NVIDIA SMI (CUDA)", "exe": ["nvidia-smi"], "version_arg": ["--query-gpu=driver_version", "--format=csv,noheader"]},
 ]
 
