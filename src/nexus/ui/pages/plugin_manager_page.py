@@ -169,9 +169,12 @@ class PluginManagerPage(BasePage):
 
     @staticmethod
     def _fmt_data(data) -> str:
-        if isinstance(data, list) and data and isinstance(data[0], (tuple, list)):
-            return "\n".join(f"{a}: {b}" for a, b in data)
-        if isinstance(data, (dict, list)):
-            import json
-            return json.dumps(data, ensure_ascii=False, indent=1)
-        return str(data)
+        try:
+            if isinstance(data, list) and data and isinstance(data[0], (tuple, list)):
+                return "\n".join(f"{a}: {b}" for a, b in data)
+            if isinstance(data, (dict, list)):
+                import json
+                return json.dumps(data, ensure_ascii=False, indent=1)
+            return str(data)
+        except (TypeError, ValueError):
+            return repr(data)          # не-сериализуемое/кривые данные — честно через repr (review fix 1)

@@ -192,6 +192,18 @@ def _activate_plugin_cmd(ctx):
     ctx.plugins.activate("extplug")
 
 
+def _activate_plugin_in(ctx, pid, body, perms=("WRITE_FILES",)):
+    """Create+register+activate a plugin with a custom body in ctx's plugins dir."""
+    d = ctx.data_dir / "plugins" / pid
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "id": pid, "name": "P", "version": "1.0.0", "entry": "plugin.py",
+        "author": "qa", "description": "x", "permissions": list(perms)}), encoding="utf-8")
+    (d / "plugin.py").write_text(body, encoding="utf-8")
+    ctx.plugins.discover_and_register()
+    ctx.plugins.activate(pid)
+
+
 def test_router_plugin_command(window, app_ctx):
     _activate_plugin_cmd(app_ctx)
     r = CommandRouter(app_ctx, None)
@@ -207,12 +219,12 @@ def test_router_unknown_unaffected(window, app_ctx):
 def test_run_search_action_plugin_command(window, app_ctx, qtbot):
     _activate_plugin_cmd(app_ctx)
     window.run_search_action({"action": ("plugin_command", "extplug:hello")})
-    assert "hello from plugin" in window.status.text()
+    qtbot.waitUntil(lambda: "hello from plugin" in window.status.text(), timeout=5000)
 
 
 def test_run_search_action_plugin_not_active(window, app_ctx, qtbot):
     window.run_search_action({"action": ("plugin_command", "extplug:hello")})
-    assert "не активен" in window.status.text()
+    qtbot.waitUntil(lambda: "не активен" in window.status.text(), timeout=5000)
 
 
 def test_palette_shows_and_runs_plugin_command(window, app_ctx, qtbot):
@@ -289,3 +301,109 @@ def test_plugin_page_inactive_command_blocked(window, app_ctx, qtbot):
     assert _select_provides(page, "hello")        # метаданные из БД видны даже когда плагин неактивен
     page.run_or_show()
     qtbot.waitUntil(lambda: "не активен" in page.provides_out.toPlainText(), timeout=5000)
+
+
+# ================= Fix-pass (final review findings 1-10) =================
+from datetime import datetime
+
+from nexus.core.plugin_manager import PluginError as _PE
+
+
+def test_fmt_data_non_serializable_and_ragged():
+    """Finding 1: _fmt_data не падает на не-сериализуемом/кривых данных → repr/str честно."""
+    from nexus.ui.pages.plugin_manager_page import PluginManagerPage
+    out = PluginManagerPage._fmt_data({"ts": datetime.now()})
+    assert isinstance(out, str) and out                       # datetime → repr, не TypeError
+    out2 = PluginManagerPage._fmt_data([("a", "b"), ("c",)])  # кривые строки виджета
+    assert isinstance(out2, str) and out2
+
+
+def test_router_plugin_command_shadowed_by_zapusti(window, app_ctx):
+    """Finding 2: команда плагина с title «запусти …» достижима через роутер (не «программа не найдена»)."""
+    from nexus.core.control import CommandRouter
+    body = '''
+def _srv(pctx):
+    return "server started"
+def activate(ctx):
+    ctx.register_command("srv", "запусти сервер отчётов", _srv)
+'''
+    _activate_plugin_in(app_ctx, "srvplug", body)
+    res = CommandRouter(app_ctx, None).route("запусти сервер отчётов")
+    assert res["status"] == "DONE" and res["action"] == ("plugin_command", "srvplug:srv")
+
+
+def test_activate_failure_leaves_no_orphans(mgr):
+    """Finding 3: плагин падает посреди activate после register_command → state=failed, команд нет, PluginError."""
+    body = '''
+def activate(ctx):
+    ctx.register_command("ghost", "Призрак", lambda pctx: "x")
+    raise RuntimeError("mid-activate boom")
+'''
+    m, ctx, tmp_path = mgr
+    make_plugin(tmp_path / "plugins", pid="badplug", body=body)
+    m.discover_and_register()
+    with pytest.raises(_PE):
+        m.activate("badplug")
+    assert m.commands_for("badplug") == []            # метаданные очищены
+    assert "badplug" not in m.loaded
+
+
+def test_rescan_purges_stale_commands(mgr):
+    """Finding 5: повторное сканирование после удаления команды из плагина чистит устаревшие метаданные."""
+    m, ctx, tmp_path = mgr
+    make_plugin(tmp_path / "plugins", pid="p1")
+    m.discover_and_register(); m.activate("p1")
+    assert any(c["command_id"] == "hello" for c in m.commands_for("p1"))
+    # правим плагин: убираем команду hello
+    (tmp_path / "plugins" / "p1" / "plugin.py").write_text(
+        "def activate(ctx):\n    ctx.register_command('other', 'Other', lambda p: 1)\n", encoding="utf-8")
+    m.deactivate("p1")
+    m.discover_and_register()                          # register() вычищает старые команды
+    assert not any(c["command_id"] == "hello" for c in m.commands_for("p1"))
+    m.activate("p1")                                    # повторная активация регистрирует 'other'
+    cmds = {c["command_id"] for c in m.commands_for("p1")}
+    assert "hello" not in cmds and "other" in cmds
+
+
+def test_reactivate_reregisters(mgr):
+    """Finding 6: деактивация → повторная активация → команда снова исполняется."""
+    m, ctx = _activate(mgr)
+    assert m.run_command("extplug", "hello")["ok"] is True
+    m.deactivate("extplug")
+    assert m.run_command("extplug", "hello")["ok"] is False
+    m.activate("extplug")
+    assert m.run_command("extplug", "hello")["ok"] is True
+
+
+def test_delete_plugin_cascades(mgr):
+    """Finding 6: удаление строки плагина каскадно убирает команды/провайдеры."""
+    m, ctx = _activate(mgr)
+    row = ctx.db.query("SELECT id FROM plugins WHERE plugin_id='extplug'")[0]["id"]
+    ctx.db.execute("DELETE FROM plugins WHERE id=?", (row,))
+    assert ctx.db.query("SELECT * FROM plugin_commands") == []
+    assert ctx.db.query("SELECT * FROM plugin_providers") == []
+
+
+def test_manifest_rejects_colon_in_id(mgr):
+    """Finding 7: id плагина с «:» отклоняется (иначе partition в run_search_action маршрутизирует неверно)."""
+    m, ctx, tmp_path = mgr
+    d = tmp_path / "plugins" / "badid"                  # валидное имя каталога (":" недопустим в именах на Windows)
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "id": "bad:id", "name": "Bad", "version": "1.0.0", "entry": "plugin.py",
+        "author": "qa", "description": "x", "permissions": []}), encoding="utf-8")
+    (d / "plugin.py").write_text("def activate(ctx): pass\n", encoding="utf-8")
+    items = m.discover()
+    bad = next(i for i in items if i["manifest"] and i["manifest"].get("id") == "bad:id")
+    assert any("id" in e for e in bad["errors"])
+
+
+def test_router_plugin_title_with_yo(window, app_ctx):
+    """Finding 9: title плагина с «ё» матчит нормализованный запрос («отчёт» == «отчет»)."""
+    from nexus.core.control import CommandRouter
+    body = '''
+def activate(ctx):
+    ctx.register_command("rep", "отчёт", lambda pctx: "ok")
+'''
+    _activate_plugin_in(app_ctx, "repplug", body)
+    assert CommandRouter(app_ctx, None).route("отчет")["action"] == ("plugin_command", "repplug:rep")

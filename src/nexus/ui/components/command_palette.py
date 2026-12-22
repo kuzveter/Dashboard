@@ -130,6 +130,7 @@ class CommandPalette(QDialog):
                     keywords="плагин " + (c["title"] or "").lower()))
             return out
         except Exception:
+            log.exception("failed to load plugin commands for palette")
             return []
 
     def _refill(self) -> None:

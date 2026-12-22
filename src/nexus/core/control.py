@@ -154,6 +154,19 @@ class CommandRouter:
                         best, best_score = mod, s
         return best
 
+    def _plugin_command_action(self, q: str):
+        """Match q against active plugin command titles (normalized, review fix 9); return
+        ("plugin_command", "pid:cid") or None. Used as a fallback at built-in UNKNOWN exits too."""
+        try:
+            plug_cmds = self.ctx.plugins.active_commands()
+        except Exception:
+            return None
+        for c in plug_cmds:
+            t = self._normalize(c["title"] or "")
+            if t and (t == q or (len(t) >= 3 and t in q)):
+                return ("plugin_command", f"{c['plugin_id']}:{c['command_id']}")
+        return None
+
     def _match(self, q: str) -> dict:
         if not q:
             return {"status": "UNKNOWN", "text": "Пустая команда.", "action": None}
@@ -164,6 +177,9 @@ class CommandRouter:
             mod = self._best_module(m.group(1))
             if mod is not None:
                 return {"status": "DONE", "text": f"Открываю: {mod.title}", "action": ("page", mod.id)}
+            pa = self._plugin_command_action(q)
+            if pa:
+                return {"status": "DONE", "text": "Выполняю команду плагина", "action": pa}
             return {"status": "UNKNOWN", "text": f"Раздел «{m.group(1)}» не найден. Доступные разделы: открой + {', '.join(list(MODULE_ALIASES)[:5])}…", "action": None}
 
         # покажи загрузку <метрика>
@@ -198,6 +214,9 @@ class CommandRouter:
                 prof = next((p for p in profiles if name in (p["name"] or "").lower()), None)
             if prof:
                 return {"status": "DONE", "text": f"Запускаю окружение «{prof['name']}»", "action": ("run_automation", prof["id"])}
+            pa = self._plugin_command_action(q)
+            if pa:
+                return {"status": "DONE", "text": "Выполняю команду плагина", "action": pa}
             return {"status": "UNKNOWN", "text": f"Окружение «{name}» не найдено в Automation Center.", "action": None}
         # «запусти окружение» без имени — честный UNKNOWN, не «программа не найдена»
         if re.match(r"^(?:запусти|запустить)\s+(?:рабочее\s+|рабочую\s+)?окружение$", q):
@@ -214,6 +233,9 @@ class CommandRouter:
             exact = next((r for r in rows if name in (r["name"] or "").lower()), None)
             if exact:
                 return {"status": "DONE", "text": f"Запускаю «{exact['name']}»", "action": ("launch_app", exact["id"])}
+            pa = self._plugin_command_action(q)
+            if pa:
+                return {"status": "DONE", "text": "Выполняю команду плагина", "action": pa}
             return {"status": "UNKNOWN", "text": f"Программа «{name}» не найдена в каталоге.", "action": None}
 
         # найди большие файлы — хитрый алиас на Storage Intelligence
@@ -270,15 +292,9 @@ class CommandRouter:
             return {"status": "DONE", "text": f"Ошибок за сегодня: {n}", "action": None}
 
         # расширенные плагины: команды АКТИВНЫХ плагинов (spec §19) — fallback после встроенных команд
-        try:
-            plug_cmds = self.ctx.plugins.active_commands()
-        except Exception:
-            plug_cmds = []
-        for c in plug_cmds:
-            t = (c["title"] or "").strip().lower()
-            if t and (t == q or (len(t) >= 3 and t in q)):
-                return {"status": "DONE", "text": f"Выполняю команду плагина «{c['title']}»",
-                        "action": ("plugin_command", f"{c['plugin_id']}:{c['command_id']}")}
+        pa = self._plugin_command_action(q)
+        if pa:
+            return {"status": "DONE", "text": "Выполняю команду плагина", "action": pa}
 
         # ничего не подошло — честный отказ, ничего не выполняем
         return {"status": "UNKNOWN", "text": "Команда не распознана. NEXUS CONTROL работает только по разрешённому списку: «открой <раздел>», «покажи загрузку CPU/RAM/GPU», «запусти <программа>», «найди <запрос>», «ошибки за сегодня» + команды активных плагинов.", "action": None}

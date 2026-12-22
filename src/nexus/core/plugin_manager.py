@@ -76,6 +76,9 @@ class PluginManager:
             unknown = [p for p in perms if p not in CATEGORIES]
             if unknown:
                 errors.append("unknown permissions: " + ", ".join(unknown))
+        pid = manifest.get("id")
+        if pid and ":" in str(pid):
+            errors.append("id must not contain ':' (used in plugin_command routing)")
         entry = manifest.get("entry")
         if entry and not (plugin_dir / entry).is_file():
             errors.append(f"entry file not found: {entry}")
@@ -117,6 +120,11 @@ class PluginManager:
                  m["entry"], str(item["dir"]), now()))
             row_id = cur.lastrowid
         self.ctx.db.execute("DELETE FROM plugin_permissions WHERE plugin_row_id=?", (row_id,))
+        # re-scan resets the plugin's contributions (review fix 5): purge stale commands/providers
+        self.ctx.db.execute("DELETE FROM plugin_commands WHERE plugin_row_id=?", (row_id,))
+        self.ctx.db.execute("DELETE FROM plugin_providers WHERE plugin_row_id=?", (row_id,))
+        self._commands.pop(m["id"], None)
+        self._providers.pop(m["id"], None)
         for p in (m.get("permissions") or []):
             self.ctx.db.execute("INSERT INTO plugin_permissions(plugin_row_id,permission,granted) VALUES(?,?,0)", (row_id, p))
         return row_id
@@ -167,8 +175,18 @@ class PluginManager:
             self.ctx.db.log_activity(f"plugin:{plugin_id}", f"load failed: {e}", "plugins")
             raise PluginError(f"plugin failed to load: {e}") from e
         pctx = PluginContext(self, row["id"], plugin_id, self.granted_permissions(row["id"]))
-        if hasattr(module, "activate"):
-            module.activate(pctx)
+        try:
+            if hasattr(module, "activate"):
+                module.activate(pctx)
+        except Exception as e:
+            # plugin failed mid-activate: clear orphaned commands/providers (DB + memory), mark failed (review fix 3)
+            self._commands.pop(plugin_id, None)
+            self._providers.pop(plugin_id, None)
+            self.ctx.db.execute("DELETE FROM plugin_commands WHERE plugin_row_id=?", (row["id"],))
+            self.ctx.db.execute("DELETE FROM plugin_providers WHERE plugin_row_id=?", (row["id"],))
+            self.ctx.db.execute("UPDATE plugins SET state='failed' WHERE id=?", (row["id"],))
+            self.ctx.db.log_activity(f"plugin:{plugin_id}", f"activate failed: {e}", "plugins")
+            raise PluginError(f"plugin activate() failed: {e}") from e
         self.loaded[plugin_id] = module
         self.ctx.db.execute("UPDATE plugins SET state='active', enabled=1 WHERE id=?", (row["id"],))
         self.ctx.db.log_activity(f"plugin:{plugin_id}", "activated", "plugins")
@@ -276,6 +294,9 @@ class PluginManager:
             return {"ok": False, "error": "провайдер не найден"}
         pctx = PluginContext(self, row["id"], plugin_id, self.granted_permissions(row["id"]))
         try:
-            return {"ok": True, "data": meta["fn"](pctx), "kind": meta["kind"]}
+            data = meta["fn"](pctx)
+            self.ctx.db.log_activity(f"plugin:{plugin_id}:provider:{name}", "ok", "plugin")
+            return {"ok": True, "data": data, "kind": meta["kind"]}
         except Exception as e:
+            self.ctx.db.log_activity(f"plugin:{plugin_id}:provider:{name}", f"error: {e}", "plugin")
             return {"ok": False, "error": f"{type(e).__name__}: {e}"}
