@@ -63,6 +63,16 @@
 - **Страница**: цвет узлов по kind (tool зелёный / process оранжевый / event фиолетовый / знания синий), стиль рёбер по relation (link/requires/runs сплошные, tag/in/launch пунктир), статус со счётчиками по kind, фильтр kind (фокус визуала), related-поиск включает рантайм-узлы. Страница запрашивает `include_runtime=True`.
 - Верификация: entity_graph service 14 + page 11 тестов зелёные (runtime-логика с инъекцией tools/procs; рендер страницы с фиксированным графом — детерминированно, без медленного detect_all).
 
+### Исправления (закрытие деферред-миноров, batch 3 — 2026-12-20)
+
+- **Роутер** (`control.py::_best_module`): prefix-матч отклоняется, если остаток токена — кириллица («граф» не хватает «график»); цифровые суффиксы («python3») и частичный ввод аливы («сущн»→«сущности») сохранены.
+- **Chart** (`chart.py::set_series`): ось X — относительные секунды (t - t0) вместо нормализации в [t0, t0+1] (выглядела как epoch).
+- **AppContext**: `self.memory` (KnowledgeStore) + `self.fileindex` (FileIndexer) — доступны из любого модуля через ctx.
+- **network_intel**: `collect()` — один проход net_connections + один net_io_counters (было 3+2); страница System Monitor использует его; честные счётчики («показаны 200 из N» при превышении кэпа таблицы).
+- **automation** (`service.py`): PermissionGate покрывает open_folder/open_project/open_vscode/open_terminal (EXECUTE_APPLICATION) + run_backup_profile (WRITE_FILES) — аудит-лог в worker-потоке; notify/check_system без гейта (безвредные).
+- **Экспорт базы знаний** (`nexus_memory_page.py::export_ui`): export_json + запись файла вне GUI-потока (run_async, key=export) — GUI не виснет на больших базах.
+- Верификация: 135 тестов зелёные блоками (изменённые области + потребители AppContext + GUI-страницы + smoke-навигация, NEX-10), EXE пересобран + жив запуск.
+
 ### Изменения (финальная полировка Release 3.0 — закрытие деферред-миноров)
 
 - **Закрыты деферред-миноры инкрементов 1–8** (TDD, tests/test_cleanup_fixes.py): palette — одиночный клик не выполняет; base.run_async — сброс busy при исключении submit; router — мёртвая ветка «открой приложение» убрана, «запусти …» с fuzzy-fallback + nlower-поиск AppStore.list (кириллица), алиас «сеть»; MODULE_KEYWORDS для nexus_memory/storage_intelligence/developer_center; boot_analyzer — сегментный анализ подозрительных путей (C:\Windows\Temp→suspicious, «\template» не ложное срабатывание); resource_planner — GGUF cap глубины/размера (реальные tokenizer-массивы Llama/Qwen/Gemma), «всего VRAM»; dependency_intelligence — version_arg per exe + warning-фильтр; database — Unicode nlower() для кириллического регистронезависимого поиска (nexus_memory items/search_files, AppStore.list); nexus_memory — очистка осиротевших тегов, атомарный link() с валидацией, теги через GROUP_CONCAT (N+1), сортировка тегов; developer_center — titles вместо id, удалён мёртвый _projects_cache; detect_msvc — различение таймаут/spawn/пусто/isdir + BOM.
