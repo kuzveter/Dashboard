@@ -48,7 +48,7 @@ def test_dependency_tab_analyzes_real_project(window, mini_ctx, qtbot, monkeypat
     qtbot.waitUntil(lambda: page.deps_t.rowCount() == 1, timeout=8000)
     row = [page.deps_t.item(0, col).text() for col in range(6)]
     assert row[1] == "Python"                 # стек
-    assert row[3] == "python, pip"            # требуется
+    assert row[3] == "Python, pip"            # требуется (titles, не id)
     assert row[4] == "нет"                    # ничего не falta
     assert row[5] == "всё есть"
 
@@ -65,7 +65,7 @@ def test_dependency_tab_missing_component(window, mini_ctx, qtbot, monkeypatch, 
     page = window.pages["developer_center"]
     page.refresh_deps()
     qtbot.waitUntil(lambda: page.deps_t.rowCount() == 1, timeout=8000)
-    assert page.deps_t.item(0, 4).text() == "cargo, rustc"     # недостающие компоненты
+    assert page.deps_t.item(0, 4).text() == "Rust Cargo, Rustc"     # недостающие компоненты (titles)
     assert page.deps_t.item(0, 5).text() == "не хватает"
 
 

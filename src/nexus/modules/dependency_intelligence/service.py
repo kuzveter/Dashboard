@@ -5,9 +5,23 @@ environment, never installs anything. Tools NEXUS does not detect are never clai
 import logging
 import os
 
-from nexus.adapters.development import _parse_version
+from nexus.adapters.development import _parse_version, TOOL_SPECS
 
 log = logging.getLogger("nexus.dependency")
+
+
+def _version_arg_for(exe_name: str) -> list:
+    """version_arg for a tracked exe from TOOL_SPECS (fixes the hardcoded --version: nvidia-smi
+    uses --query-gpu, java/mvn use -version with output on stderr)."""
+    base = (exe_name or "").lower()
+    for ext in (".exe", ".cmd", ".bat"):
+        if base.endswith(ext):
+            base = base[: -len(ext)]
+            break
+    for spec in TOOL_SPECS:
+        if base in [c.lower() for c in spec["exe"]]:
+            return list(spec["version_arg"])
+    return ["--version"]
 
 # project tech (Project Station MARKERS) → required tool ids (development.TOOL_SPECS / msvc)
 TECH_TOOLS = {
@@ -106,7 +120,7 @@ def version_conflicts(duplicates: list, runner) -> list:
         versions = {}
         for p in dup.get("paths", []):
             try:
-                rc, out, err = runner([p, "--version"], timeout=10)
+                rc, out, err = runner([p] + _version_arg_for(dup.get("name")), timeout=10)
             except Exception:
                 continue
             if rc == 0:

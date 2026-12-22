@@ -47,7 +47,14 @@ class BasePage(QWidget):
             else:
                 log.warning("async section %s failed: %s", key, err)
 
-        ctx.workers.submit(fn, done, failed)
+        try:
+            ctx.workers.submit(fn, done, failed)
+        except Exception:
+            # submit упал (напр. пул torn down при shutdown) — не оставляем секцию занятой навсегда
+            self._pending[key] = False
+            log.exception("run_async submit failed for section %s", key)
+            if on_error:
+                on_error("задача не поставлена в очередь")
 
 
 class NotImplementedPage(BasePage):

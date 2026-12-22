@@ -48,7 +48,7 @@ def _default_detector():
 # module id -> Russian words users say (reuses palette aliases plus extras)
 MODULE_ALIASES: dict[str, str] = {
     "command_center": "главную главная главный home сводку",
-    "system_monitor": "монитор мониторинг мониторинге систему загрузки",
+    "system_monitor": "монитор мониторинг мониторинге систему загрузки сеть сетевые",
     "application_hub": "программы приложения программ",
     "project_station": "проекты проект станцию проектов",
     "ai_center": "ии ai нейросети модели центр ии",
@@ -222,8 +222,9 @@ class CommandRouter:
         if re.match(r"^(?:запусти|запустить)\s+(?:рабочее\s+|рабочую\s+)?окружение$", q):
             return {"status": "UNKNOWN", "text": "Укажите название окружения, например: запусти окружение Dev Setup.", "action": None}
 
-        # запусти <приложение>
-        m = re.match(r"^(?:запусти|запустить|открой приложение)\s+(.+)$", q)
+        # запусти <приложение>  («открой приложение …» убрано: фразу ловит ранняя ветка «открой <раздел>»,
+        # альтернатива здесь была мёртвой — cleanup)
+        m = re.match(r"^(?:запусти|запустить)\s+(.+)$", q)
         if m:
             name = m.group(1)
             try:
@@ -231,8 +232,11 @@ class CommandRouter:
             except Exception as e:
                 return {"status": "FAILED", "text": f"Каталог программ недоступен: {e}", "action": None}
             exact = next((r for r in rows if name in (r["name"] or "").lower()), None)
-            if exact:
-                return {"status": "DONE", "text": f"Запускаю «{exact['name']}»", "action": ("launch_app", exact["id"])}
+            # fallback на лучший fuzzy-кандидат: точное вхождение подстроки слишком строгое
+            # («запусти калькулятор виндовс» → «Калькулятор») — cleanup
+            target = exact or (rows[0] if rows else None)
+            if target:
+                return {"status": "DONE", "text": f"Запускаю «{target['name']}»", "action": ("launch_app", target["id"])}
             pa = self._plugin_command_action(q)
             if pa:
                 return {"status": "DONE", "text": "Выполняю команду плагина", "action": pa}

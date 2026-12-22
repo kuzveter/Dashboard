@@ -68,12 +68,16 @@ class KnowledgeStore:
         return it
 
     def items(self, search: str = "", kind: str = "", tag: str = "", limit: int = 300) -> list[dict]:
-        sql = ("SELECT i.* FROM knowledge_items i "
+        # теги подтягиваются субзапросом (GROUP_CONCAT) — убирает N+1 при отображении списка
+        sql = ("SELECT i.*, (SELECT GROUP_CONCAT(t2.name, ', ') FROM knowledge_item_tags it2 "
+               "JOIN knowledge_tags t2 ON t2.id=it2.tag_id WHERE it2.item_id = i.id) AS tags "
+               "FROM knowledge_items i "
                "LEFT JOIN knowledge_item_tags it ON it.item_id=i.id "
                "LEFT JOIN knowledge_tags t ON t.id=it.tag_id WHERE 1=1")
         params: list = []
         if search:
-            sql += " AND (i.title LIKE ? ESCAPE '\\' OR i.detail LIKE ? ESCAPE '\\' OR i.note LIKE ? ESCAPE '\\')"
+            # nlower() — Unicode-регистронезависимость (кириллица), ESCAPE сохраняет экранирование — cleanup
+            sql += " AND (nlower(i.title) LIKE nlower(?) ESCAPE '\\' OR nlower(i.detail) LIKE nlower(?) ESCAPE '\\' OR nlower(i.note) LIKE nlower(?) ESCAPE '\\')"
             esc = "%" + search.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
             params += [esc, esc, esc]
         if kind:
@@ -105,6 +109,8 @@ class KnowledgeStore:
                     "INSERT INTO knowledge_tags(name) VALUES(?)", (name,)).lastrowid
                 self.db.conn.execute(
                     "INSERT OR IGNORE INTO knowledge_item_tags(item_id,tag_id) VALUES(?,?)", (item_id, tid))
+            # осиротевшие теги (не используются ни одной записью) не копятся бесконечно — cleanup
+            self.db.conn.execute("DELETE FROM knowledge_tags WHERE id NOT IN (SELECT tag_id FROM knowledge_item_tags)")
 
     def tags(self) -> list[dict]:
         return [dict(r) for r in self.db.query(
@@ -115,6 +121,14 @@ class KnowledgeStore:
     def link(self, from_id: int, to_id: int, kind: str = "related") -> None:
         if from_id == to_id:
             raise ValueError("self-link is not allowed")
+        # существование записей проверяем честно (ValueError, а не IntegrityError в GUI-слоте) и
+        # не допускаем дублей одной и той же связи — cleanup
+        for iid in (from_id, to_id):
+            if not self.db.query("SELECT id FROM knowledge_items WHERE id=?", (iid,)):
+                raise ValueError(f"item {iid} not found")
+        if self.db.query("SELECT id FROM knowledge_links WHERE from_item=? AND to_item=? AND kind=?",
+                         (from_id, to_id, kind)):
+            return
         self.db.execute("INSERT INTO knowledge_links(from_item,to_item,kind) VALUES(?,?,?)", (from_id, to_id, kind))
 
     def unlink(self, link_id: int) -> None:

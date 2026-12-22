@@ -29,6 +29,9 @@ class Database:
         c.row_factory = sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
         c.execute("PRAGMA journal_mode=WAL")
+        # Unicode-aware lower() для регистронезависимого поиска: SQLite's LIKE сворачивает регистр
+        # только для ASCII, кириллица не матчилась бы («Диски» !~ «диски») — cleanup
+        c.create_function("nlower", 1, lambda s: s.lower() if isinstance(s, str) else s)
         return c
 
     def version(self) -> int:

@@ -12,16 +12,25 @@ _MB = 1024 * 1024
 # GGUF metadata value types → (struct format, byte size)
 _GGUF_SCALARS = {0: ("B", 1), 1: ("b", 1), 2: ("H", 2), 3: ("h", 2), 4: ("I", 4),
                  5: ("i", 4), 6: ("f", 4), 7: ("?", 1), 10: ("Q", 8), 11: ("q", 8), 12: ("d", 8)}
+# caps against corrupt/hostile GGUF: deep nesting → RecursionError, huge arrays → memory (review cleanup)
+_GGUF_MAX_DEPTH = 4
+_GGUF_MAX_ARRAY = 100_000
 
 
-def _read_value(f, typ):
+def _read_value(f, typ, depth=0):
+    if depth > _GGUF_MAX_DEPTH:
+        raise struct.error("gguf array nesting too deep")
     if typ == 8:                                   # string: uint64 len + bytes
         slen = struct.unpack("<Q", f.read(8))[0]
+        if slen > _GGUF_MAX_ARRAY:
+            raise struct.error("gguf string too large")
         return f.read(slen).decode("utf-8", errors="replace")
     if typ == 9:                                   # array: type + count + elements
         atyp = struct.unpack("<I", f.read(4))[0]
         alen = struct.unpack("<Q", f.read(8))[0]
-        return [_read_value(f, atyp) for _ in range(alen)]
+        if alen > _GGUF_MAX_ARRAY:
+            raise struct.error("gguf array too large")
+        return [_read_value(f, atyp, depth + 1) for _ in range(alen)]
     if typ in _GGUF_SCALARS:
         fmt, size = _GGUF_SCALARS[typ]
         return struct.unpack("<" + fmt, f.read(size))[0]
@@ -44,7 +53,7 @@ def parse_gguf_metadata(path: str):
                 key = f.read(klen).decode("utf-8", errors="replace")
                 typ = struct.unpack("<I", f.read(4))[0]
                 meta[key] = _read_value(f, typ)
-    except (OSError, struct.error):
+    except (OSError, struct.error, RecursionError, MemoryError):
         return None
 
     arch = meta.get("general.architecture")
@@ -68,7 +77,8 @@ def feasibility(total_mb: float, gpu_total_mb=None, ram_available_mb=None) -> di
     if gpu_total_mb:
         gpu = total_mb <= gpu_total_mb * 0.9
         if not gpu:
-            constraints.append(f"нужно ≈{total_mb:.0f} МБ VRAM, доступно ≈{gpu_total_mb:.0f} МБ")
+            # передаётся суммарная VRAM (mem_total_mb), не свободная — формулировка «всего» (review cleanup)
+            constraints.append(f"нужно ≈{total_mb:.0f} МБ VRAM, всего ≈{gpu_total_mb:.0f} МБ")
     else:
         constraints.append("данные VRAM недоступны — возможность GPU-запуска неизвестна")
     if ram_available_mb:

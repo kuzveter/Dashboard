@@ -84,7 +84,6 @@ class DeveloperCenterPage(BasePage):
 
     def refresh_projects(self):
         def done(rows):
-            self._projects_cache = rows
             fill_table(self.projects_t, [[r["name"], r.get("path") or "—", r.get("type") or "—", "—", r.get("last_modified") or "—"]
                                          for r in rows],
                        user_data=[r.get("path") for r in rows])
@@ -182,6 +181,16 @@ class DeveloperCenterPage(BasePage):
 
     _DEP_STATUS = {"ok": "всё есть", "partial": "частично", "missing": "не хватает", "no-stack": "стек не определён", "no-tools": "не проверяется"}
 
+    _TOOL_TITLES = None
+
+    def _tool_title(self, tid: str) -> str:
+        """Человекочитаемое имя инструмента вместо голого id (cleanup: «python» → «Python»)."""
+        if DeveloperCenterPage._TOOL_TITLES is None:
+            titles = {s["id"]: s["title"] for s in dev.TOOL_SPECS}
+            titles["msvc"] = "MSVC"
+            DeveloperCenterPage._TOOL_TITLES = titles
+        return DeveloperCenterPage._TOOL_TITLES.get(tid, tid)
+
     def refresh_deps(self):
         def work():
             projects = [dict(p) for p in self.ctx.projects.list()]
@@ -196,8 +205,8 @@ class DeveloperCenterPage(BasePage):
             report, conflicts = payload
             fill_table(self.deps_t, [[r["name"] or "—", ", ".join(r["stack"]) or "—",
                                       (r["venv"] or {}).get("kind", "—") if r["venv"] else "—",
-                                      ", ".join(r["required"]) or "—",
-                                      ", ".join(r["missing"]) or "нет",
+                                      ", ".join(self._tool_title(t) for t in r["required"]) or "—",
+                                      ", ".join(self._tool_title(t) for t in r["missing"]) or "нет",
                                       self._DEP_STATUS.get(r["status"], r["status"])] for r in report])
             n_miss = sum(len(r["missing"]) for r in report)
             text = f"Проектов: {len(report)} · недостающих инструментов: {n_miss}"

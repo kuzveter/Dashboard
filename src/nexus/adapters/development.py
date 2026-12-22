@@ -126,15 +126,26 @@ def detect_msvc(vswhere_path: str | None = None, runner=run_cli, timeout: int = 
     rc, out, err = runner([vw, "-latest", "-products", "*",
                            "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
                            "-property", "installationPath"], timeout=timeout)
-    path = (out or "").strip().splitlines()
-    path = path[0].strip() if path and path[0].strip() else None
-    if rc == 0 and path:
-        return {"id": "msvc", "title": "MSVC (Visual Studio Build Tools)", "found": True,
-                "version": None, "path": path, "source": "registry", "status": "OK",
-                "detail": f"Установка: {path}"}
-    return {"id": "msvc", "title": "MSVC (Visual Studio Build Tools)", "found": False,
-            "version": None, "path": None, "source": "registry", "status": "UNAVAILABLE",
-            "detail": "Компонент VC.Tools не найден (vswhere вернул пусто)"}
+    lines = (out or "").strip().splitlines()
+    path = lines[0].strip() if lines and lines[0].strip() else None
+    base = {"id": "msvc", "title": "MSVC (Visual Studio Build Tools)", "version": None,
+            "source": "registry"}
+    if rc == -1:
+        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
+                "detail": f"vswhere не ответил за {timeout}с"}
+    if rc == -2:
+        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
+                "detail": "не удалось запустить vswhere"}
+    if rc != 0:
+        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
+                "detail": f"vswhere вернул код {rc}: {(err or out or '').strip()[:120]}"}
+    if not path:
+        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
+                "detail": "компонент VC.Tools не найден (vswhere вернул пусто)"}
+    if not os.path.isdir(path):
+        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
+                "detail": f"каталог установки не существует: {path}"}
+    return {**base, "found": True, "path": path, "status": "OK", "detail": f"Установка: {path}"}
 
 
 def detect_all(runner=run_cli, which=None, vswhere_path: str | None = None) -> list:

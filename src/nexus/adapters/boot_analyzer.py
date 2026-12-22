@@ -11,7 +11,7 @@ from nexus.adapters import platform_utils as pu
 log = logging.getLogger("nexus.boot")
 
 _SYSTEM_PREFIXES = (r"C:\Windows", r"C:\Program Files", r"%ProgramFiles%")
-_SUSPICIOUS_HINTS = ("downloads", r"\temp", r"\tmp", r"appdata\local\temp")
+_SUSPICIOUS_SEGMENTS = {"downloads", "temp", "tmp"}   # сегменты пути (не подстроки — иначе «\template» ложно)
 
 
 def _expand(path: str) -> str:
@@ -22,12 +22,14 @@ def _expand(path: str) -> str:
 
 
 def _location_class(path: str) -> str:
-    p = _expand(path).lower()
-    low = p.lower()
-    if any(low.startswith(s.lower()) or s.lower() in low for s in _SYSTEM_PREFIXES):
-        return "system"
-    if any(h in low for h in _SUSPICIOUS_HINTS):
+    low = _expand(path).lower().replace("/", "\\")
+    parts = [p for p in low.split("\\") if p]
+    # suspicious-сегменты проверяются ПЕРВЫМИ: C:\Windows\Temp не должен классифицироваться как «system»
+    # (review cleanup); сегментный матчинг избегает ложных срабатываний «\template»
+    if any(p in _SUSPICIOUS_SEGMENTS for p in parts) or "appdata\\local\\temp" in low:
         return "suspicious"
+    if any(low.startswith(s.lower().replace("/", "\\")) or s.lower() in low for s in _SYSTEM_PREFIXES):
+        return "system"
     return "user"
 
 

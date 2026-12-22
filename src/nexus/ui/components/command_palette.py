@@ -42,7 +42,8 @@ class CommandPalette(QDialog):
         self._history_items: list = []
         self.list = QListWidget()
         self.list.itemActivated.connect(lambda *_: self.execute_current())
-        self.list.itemClicked.connect(lambda *_: self.execute_current())
+        # itemClicked НАМЕРНО не подключён: одиночный клик только выбирает (иначе нельзя выбрать,
+        # не выполнив) — execution по Enter/double-click (itemActivated) — cleanup
         lay.addWidget(self.list, 1)
         self.status_line = QLabel("Ctrl+K — палитра команд")
         self.status_line.setObjectName("muted")

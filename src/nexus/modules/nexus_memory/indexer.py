@@ -114,7 +114,7 @@ class FileIndexer:
         if not q:
             return []
         esc = "%" + q.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
-        sql = "SELECT path, name, ext, size_bytes, mtime FROM knowledge_files WHERE name LIKE ? ESCAPE '\\'"
+        sql = "SELECT path, name, ext, size_bytes, mtime FROM knowledge_files WHERE nlower(name) LIKE nlower(?) ESCAPE '\\'"
         params: list = [esc]
         if location_id is not None:
             sql += " AND location_id=?"

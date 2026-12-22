@@ -59,10 +59,32 @@ def test_detect_tools_junk_version_output():
 def test_detect_msvc_with_fake_vswhere(tmp_path, monkeypatch):
     fake = tmp_path / "vswhere.exe"
     fake.write_bytes(b"")
+    real_dir = tmp_path / "VS2022"          # реально существующий каталог (isdir-валидация)
+    real_dir.mkdir()
     def fake_runner(args, timeout=15):
-        return 0, r"C:\Program Files\Microsoft Visual Studio\2022\Community", ""
+        return 0, str(real_dir), ""
     res = dev.detect_msvc(vswhere_path=str(fake), runner=fake_runner)
-    assert res["found"] is True and res["detail"].endswith("Community")
+    assert res["found"] is True and str(real_dir) in res["detail"]
+
+
+def test_detect_msvc_nonexistent_dir_is_unavailable(tmp_path):
+    """isdir-валидация: устаревший путь установки (каталога нет) → честный UNAVAILABLE, не OK."""
+    fake = tmp_path / "vswhere.exe"
+    fake.write_bytes(b"")
+    def fake_runner(args, timeout=15):
+        return 0, r"C:\Program Files\Gone\VS2022", ""
+    res = dev.detect_msvc(vswhere_path=str(fake), runner=fake_runner)
+    assert res["found"] is False and res["status"] == "UNAVAILABLE" and "не существует" in res["detail"]
+
+
+def test_detect_msvc_timeout_is_distinguished(tmp_path):
+    """таймаут vswhere → отдельная честная причина (не «вернул пусто»)."""
+    fake = tmp_path / "vswhere.exe"
+    fake.write_bytes(b"")
+    def fake_runner(args, timeout=15):
+        return -1, "", ""
+    res = dev.detect_msvc(vswhere_path=str(fake), runner=fake_runner, timeout=30)
+    assert res["found"] is False and "не ответил" in res["detail"]
 
 
 def test_path_conflicts_detects_duplicates(tmp_path, monkeypatch):

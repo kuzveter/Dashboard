@@ -76,14 +76,10 @@ class NexusMemoryPage(BasePage):
         q = self.search.text().strip()
         kind = self.kind_filter.currentData() or ""
         items = self.store.items(search=q, kind=kind)
-        rows = [[KIND_LABELS.get(r["kind"], r["kind"]), r["title"], ", ".join(self._tags_of(r["id"])), r["updated_at"]] for r in items]
+        rows = [[KIND_LABELS.get(r["kind"], r["kind"]), r["title"], r["tags"] or "", r["updated_at"]] for r in items]
         fill_table(self.items_t, rows, user_data=[r["id"] for r in items])
         counts = self.store.counts()
         self.stats_l.setText("База: " + ("; ".join(f"{KIND_LABELS.get(k, k)} — {n}" for k, n in sorted(counts.items())) or "пусто"))
-
-    def _tags_of(self, item_id: int) -> list[str]:
-        it = self.store.item(item_id)
-        return it["tags"] if it else []
 
     def _show_detail(self):
         iid = selected_data(self.items_t)

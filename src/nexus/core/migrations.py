@@ -1,6 +1,7 @@
-"""Versioned schema migrations (spec 2.0 §24). Applied by core/database.py; schema 3 adds the
-Release 2.0 tables. application_groups of the spec are implemented by user_groups (scope column) —
-documented in docs/06_database.md to keep migration history stable."""
+"""Versioned schema migrations (spec 2.0 §24). Applied by core/database.py; the list grows by one
+entry per release (schema 3 = Release 2.0 tables, 4 = command_history, 5–6 = NEXUS MEMORY,
+7 = extended plugins commands/providers). application_groups of the spec are implemented by
+user_groups (scope column) — documented in docs/06_database.md to keep migration history stable."""
 
 MIGRATIONS: list[tuple[int, str]] = [
     (1, """
