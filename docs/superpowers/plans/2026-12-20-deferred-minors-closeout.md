@@ -43,7 +43,7 @@
 - Consumes: existing `CommandRouter.route(q)`, `LineChart.set_series(dict)`, `AppContext`.
 - Produces: `_best_module` rejects Cyrillic-remainder prefix matches; `set_series` plots relative seconds; `AppContext.memory: KnowledgeStore`, `AppContext.fileindex: FileIndexer`.
 
-- [ ] **Step 1: Write failing router tests** in `tests/test_command_router.py`:
+- [x] **Step 1: Write failing router tests** in `tests/test_command_router.py`:
 
 ```python
 def test_router_otkroi_grafik_not_entity_graph(app_ctx):
@@ -58,11 +58,11 @@ def test_router_otkroi_graf_still_entity_graph(app_ctx):
     assert r.route("открой граф")["action"] == ("page", "entity_graph")
 ```
 
-- [ ] **Step 2: Run** `pytest tests/test_command_router.py -q` → the «открой график» test FAILS (currently routes to entity_graph).
+- [x] **Step 2: Run** `pytest tests/test_command_router.py -q` → the «открой график» test FAILS (currently routes to entity_graph).
 
-- [ ] **Step 3: Fix `_best_module`** in `control.py`: in the `elif len(a) >= 4 and len(t) >= 4 and (t.startswith(a) or a.startswith(t))` branch, when `t.startswith(a)` and `len(t) > len(a)`, set `s = 0` if the remainder `t[len(a):]` contains any Cyrillic char (`'\u0400' <= ch <= '\u04FF'`); otherwise keep `s = len(t)`. The `a.startswith(t)` (partial-alias) direction is unchanged.
+- [x] **Step 3: Fix `_best_module`** in `control.py`: in the `elif len(a) >= 4 and len(t) >= 4 and (t.startswith(a) or a.startswith(t))` branch, when `t.startswith(a)` and `len(t) > len(a)`, set `s = 0` if the remainder `t[len(a):]` contains any Cyrillic char (`'\u0400' <= ch <= '\u04FF'`); otherwise keep `s = len(t)`. The `a.startswith(t)` (partial-alias) direction is unchanged.
 
-- [ ] **Step 4: Run** router tests → PASS. Write failing chart test in `tests/test_chart_pyqtgraph.py`:
+- [x] **Step 4: Run** router tests → PASS. Write failing chart test in `tests/test_chart_pyqtgraph.py`:
 
 ```python
 def test_chart_x_axis_relative_seconds(qapp):
@@ -74,9 +74,9 @@ def test_chart_x_axis_relative_seconds(qapp):
     assert xs == [0.0, 30.0]   # relative seconds, not [t0, t0+1]
 ```
 
-- [ ] **Step 5: Run** chart test → FAIL (currently `[100.0, 101.0]`). Fix `set_series` in `chart.py`: plot `[t - t0 for t, _ in pts]` instead of `[t0 + (t - t0) / span for t, _ in pts]`; drop the `span` normalization (keep `vmax`/y-range logic). Run → PASS. Update any existing chart test that asserted the old `[t0, t0+1]` x-values.
+- [x] **Step 5: Run** chart test → FAIL (currently `[100.0, 101.0]`). Fix `set_series` in `chart.py`: plot `[t - t0 for t, _ in pts]` instead of `[t0 + (t - t0) / span for t, _ in pts]`; drop the `span` normalization (keep `vmax`/y-range logic). Run → PASS. Update any existing chart test that asserted the old `[t0, t0+1]` x-values.
 
-- [ ] **Step 6: Write failing AppContext test** in `tests/test_core.py`:
+- [x] **Step 6: Write failing AppContext test** in `tests/test_core.py`:
 
 ```python
 def test_app_context_has_memory_and_fileindex(tmp_path):
@@ -88,9 +88,9 @@ def test_app_context_has_memory_and_fileindex(tmp_path):
     assert isinstance(ctx.fileindex, FileIndexer)
 ```
 
-- [ ] **Step 7: Run** → FAIL (AttributeError). Fix `AppContext.__init__` in `application.py`: import `KnowledgeStore`/`FileIndexer` and add `self.memory = KnowledgeStore(self.db)` and `self.fileindex = FileIndexer(self.db)` next to `self.apps`/`self.projects`. Run → PASS.
+- [x] **Step 7: Run** → FAIL (AttributeError). Fix `AppContext.__init__` in `application.py`: import `KnowledgeStore`/`FileIndexer` and add `self.memory = KnowledgeStore(self.db)` and `self.fileindex = FileIndexer(self.db)` next to `self.apps`/`self.projects`. Run → PASS.
 
-- [ ] **Step 8: Commit** `git add src/nexus/core/control.py src/nexus/ui/components/chart.py src/nexus/core/application.py tests/test_command_router.py tests/test_chart_pyqtgraph.py tests/test_core.py && git commit -m "fix: deferred minors — router word-boundary, chart relative-time x-axis, ctx.memory/fileindex"`
+- [x] **Step 8: Commit** `git add src/nexus/core/control.py src/nexus/ui/components/chart.py src/nexus/core/application.py tests/test_command_router.py tests/test_chart_pyqtgraph.py tests/test_core.py && git commit -m "fix: deferred minors — router word-boundary, chart relative-time x-axis, ctx.memory/fileindex"`
 
 ---
 
@@ -104,7 +104,7 @@ def test_app_context_has_memory_and_fileindex(tmp_path):
 **Interfaces:**
 - Produces: `collect(conn_fn=None, proc_name_fn=None, io_fn=None) -> dict` with keys `connections: list`, `listening: list`, `traffic: list`, `summary: dict{connections:int, listening:int, adapters:int, totals:dict}`. One `conn_fn()` walk (limit 1000), one `io_fn()` walk.
 
-- [ ] **Step 1: Write failing test** in `tests/test_network_intel.py`:
+- [x] **Step 1: Write failing test** in `tests/test_network_intel.py`:
 
 ```python
 def test_collect_single_walk():
@@ -123,11 +123,11 @@ def test_collect_single_walk():
 
 (Use the existing fake-conn helper already present in `tests/test_network_intel.py`.)
 
-- [ ] **Step 2: Run** → FAIL (`collect` not defined). Implement `collect()` in `network_intel.py`: one `active_connections(limit=1000, ...)` walk, derive `listening`, one `adapter_traffic(io_fn)`, build `summary` from the same walk (no re-walk). Return the dict. Run → PASS.
+- [x] **Step 2: Run** → FAIL (`collect` not defined). Implement `collect()` in `network_intel.py`: one `active_connections(limit=1000, ...)` walk, derive `listening`, one `adapter_traffic(io_fn)`, build `summary` from the same walk (no re-walk). Return the dict. Run → PASS.
 
-- [ ] **Step 3: Update `system_monitor_page.py`**: replace the 4-call lambda `(active_connections(), listening_ports(), adapter_traffic(), summary())` with a single `netintel.collect()`; fill the connections table with `res["connections"][:200]` and set the status to reflect the honest count vs cap, e.g. `f"Соединений: {res['summary']['connections']} (в таблице {min(200, len(res['connections']))})"`. Keep listening/traffic tables fed from `res`. Run the network/insights page tests → PASS (update any that asserted the old call shape).
+- [x] **Step 3: Update `system_monitor_page.py`**: replace the 4-call lambda `(active_connections(), listening_ports(), adapter_traffic(), summary())` with a single `netintel.collect()`; fill the connections table with `res["connections"][:200]` and set the status to reflect the honest count vs cap, e.g. `f"Соединений: {res['summary']['connections']} (в таблице {min(200, len(res['connections']))})"`. Keep listening/traffic tables fed from `res`. Run the network/insights page tests → PASS (update any that asserted the old call shape).
 
-- [ ] **Step 4: Commit** `git add src/nexus/adapters/network_intel.py src/nexus/ui/pages/system_monitor_page.py tests/test_network_intel.py && git commit -m "perf: network_intel single-walk collect() + honest connection counts"`
+- [x] **Step 4: Commit** `git add src/nexus/adapters/network_intel.py src/nexus/ui/pages/system_monitor_page.py tests/test_network_intel.py && git commit -m "perf: network_intel single-walk collect() + honest connection counts"`
 
 ---
 
@@ -141,11 +141,11 @@ def test_collect_single_walk():
 - Consumes: `PermissionGate.request(category, description, confirm=None, source="automation")`; categories `EXECUTE_APPLICATION`, `WRITE_FILES` (both in `CATEGORIES`).
 - Produces: each gated action logs `permission:<CATEGORY>` to `activity_log` before acting; returns `(False, "не подтверждено")` if a gate denies (confirm=None → always allow+log in worker context).
 
-- [ ] **Step 1: Write failing test** in `tests/test_automation.py`: build a profile with an `open_terminal` (or `run_backup_profile`) action, run the engine, assert `activity_log` contains `permission:EXECUTE_APPLICATION` (resp. `permission:WRITE_FILES`) with `source="automation"`.
+- [x] **Step 1: Write failing test** in `tests/test_automation.py`: build a profile with an `open_terminal` (or `run_backup_profile`) action, run the engine, assert `activity_log` contains `permission:EXECUTE_APPLICATION` (resp. `permission:WRITE_FILES`) with `source="automation"`.
 
-- [ ] **Step 2: Run** → FAIL (no permission log for these actions). Implement: at the start of `_act_open_folder`, `_act_open_project`, `_act_open_vscode`, `_act_open_terminal` add `gate.request("EXECUTE_APPLICATION", f"сценарий: <описание>", confirm=None, source="automation")`; in `_act_run_backup_profile` add `gate.request("WRITE_FILES", "сценарий: резервная копия профиля", confirm=None, source="automation")`. If a gate returns False, return `(False, "не подтверждено")`. Leave `_act_notify`/`_act_check_system` ungated. Run → PASS.
+- [x] **Step 2: Run** → FAIL (no permission log for these actions). Implement: at the start of `_act_open_folder`, `_act_open_project`, `_act_open_vscode`, `_act_open_terminal` add `gate.request("EXECUTE_APPLICATION", f"сценарий: <описание>", confirm=None, source="automation")`; in `_act_run_backup_profile` add `gate.request("WRITE_FILES", "сценарий: резервная копия профиля", confirm=None, source="automation")`. If a gate returns False, return `(False, "не подтверждено")`. Leave `_act_notify`/`_act_check_system` ungated. Run → PASS.
 
-- [ ] **Step 3: Commit** `git add src/nexus/modules/automation_center/service.py tests/test_automation.py && git commit -m "fix: automation PermissionGate covers open/terminal/vscode/backup actions (audit log)"`
+- [x] **Step 3: Commit** `git add src/nexus/modules/automation_center/service.py tests/test_automation.py && git commit -m "fix: automation PermissionGate covers open/terminal/vscode/backup actions (audit log)"`
 
 ---
 
@@ -159,11 +159,11 @@ def test_collect_single_walk():
 - Consumes: `BasePage.run_async(ctx, fn, on_result, on_error, key)`, `KnowledgeStore.export_json()`.
 - Produces: `export_ui(path=None)` performs the dialog on the GUI thread, then `export_json()` + file write in a worker; status «Экспортирую…» → «Экспортировано: <path>» (or «Экспорт: <error>»).
 
-- [ ] **Step 1: Update the export test** in `tests/test_nexus_memory_page.py` to await async completion — after `page.export_ui(str(out))`, `qtbot.waitUntil(lambda: out.exists() and "Экспортировано" in page.index_status.text(), timeout=8000)` then assert the JSON parses and matches `store.export_json()`.
+- [x] **Step 1: Update the export test** in `tests/test_nexus_memory_page.py` to await async completion — after `page.export_ui(str(out))`, `qtbot.waitUntil(lambda: out.exists() and "Экспортировано" in page.index_status.text(), timeout=8000)` then assert the JSON parses and matches `store.export_json()`.
 
-- [ ] **Step 2: Run** → FAIL (export still synchronous / status not set as expected). Rewrite `export_ui`: keep the `QFileDialog.getSaveFileName` on the GUI thread; move `self.store.export_json()` + `json.dump(...)` into a `work()` closure run via `self.run_async(self.ctx, work, on_result, on_error, key="export")`; set status in the callbacks. Run → PASS.
+- [x] **Step 2: Run** → FAIL (export still synchronous / status not set as expected). Rewrite `export_ui`: keep the `QFileDialog.getSaveFileName` on the GUI thread; move `self.store.export_json()` + `json.dump(...)` into a `work()` closure run via `self.run_async(self.ctx, work, on_result, on_error, key="export")`; set status in the callbacks. Run → PASS.
 
-- [ ] **Step 3: Commit** `git add src/nexus/ui/pages/nexus_memory_page.py tests/test_nexus_memory_page.py && git commit -m "perf: knowledge-base export runs off the GUI thread (run_async)"`
+- [x] **Step 3: Commit** `git add src/nexus/ui/pages/nexus_memory_page.py tests/test_nexus_memory_page.py && git commit -m "perf: knowledge-base export runs off the GUI thread (run_async)"`
 
 ---
 
@@ -173,10 +173,10 @@ def test_collect_single_walk():
 - Modify: `CHANGELOG.md`, `PROJECT_STATUS.md`, `docs/04_modules.md` (mark the six deferred minors closed)
 - Test: full verification in blocks; PyInstaller rebuild; live EXE smoke.
 
-- [ ] **Step 1:** Update docs — CHANGELOG entry «Закрыты деферред-миноры (batch 3)»; PROJECT_STATUS current stage; 04_modules notes. Remove the six items from the deferred-minors ledger in project memory.
+- [x] **Step 1:** Update docs — CHANGELOG entry «Закрыты деферред-миноры (batch 3)»; PROJECT_STATUS current stage; 04_modules notes. Remove the six items from the deferred-minors ledger in project memory.
 
-- [ ] **Step 2: Verify in blocks** (NEX-10): `test_command_router.py test_chart_pyqtgraph.py test_core.py` ; `test_network_intel.py test_insights_tabs.py` ; `test_automation.py` ; `test_nexus_memory_page.py test_nexus_memory.py` ; then a smoke group. Kill zombie python first.
+- [x] **Step 2: Verify in blocks** (NEX-10): `test_command_router.py test_chart_pyqtgraph.py test_core.py` ; `test_network_intel.py test_insights_tabs.py` ; `test_automation.py` ; `test_nexus_memory_page.py test_nexus_memory.py` ; then a smoke group. Kill zombie python first.
 
-- [ ] **Step 3: Rebuild** `.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean dashboard.spec`; `robocopy dist\NEXUS_DESK NEXUS_DESK_RELEASE\NEXUS_DESK_PORTABLE /MIR`; launch EXE and confirm `Responding=True`.
+- [x] **Step 3: Rebuild** `.venv/Scripts/python.exe -m PyInstaller --noconfirm --clean dashboard.spec`; `robocopy dist\NEXUS_DESK NEXUS_DESK_RELEASE\NEXUS_DESK_PORTABLE /MIR`; launch EXE and confirm `Responding=True`.
 
-- [ ] **Step 4: Commit** docs; attempt `git push` (expected blocked — no credentials; report in English). Update project memory.
+- [x] **Step 4: Commit** docs; attempt `git push` (expected blocked — no credentials; report in English). Update project memory.
