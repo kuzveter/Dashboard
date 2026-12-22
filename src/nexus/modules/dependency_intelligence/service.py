@@ -5,7 +5,7 @@ environment, never installs anything. Tools NEXUS does not detect are never clai
 import logging
 import os
 
-from nexus.adapters.development import _parse_version, TOOL_SPECS
+from nexus.adapters.development import _parse_version, _VERSION_LINE, TOOL_SPECS
 
 log = logging.getLogger("nexus.dependency")
 
@@ -124,9 +124,14 @@ def version_conflicts(duplicates: list, runner) -> list:
             except Exception:
                 continue
             if rc == 0:
-                v = _parse_version((out or "") + (err or ""))
-                if v:
-                    versions[p] = v
+                # фильтр warning/note/info строк (как в detect_tools), чтобы не взять номер из мусора stderr
+                for line in ((out or "") + (err or "")).splitlines():
+                    if _VERSION_LINE.match(line):
+                        continue
+                    v = _parse_version(line)
+                    if v:
+                        versions[p] = v
+                        break
         if len(set(versions.values())) >= 2:
             conflicts.append({"tool": dup.get("name"), "versions": versions})
     return conflicts

@@ -43,12 +43,13 @@ def test_run_async_resets_busy_on_submit_error(window, mini_ctx, qtbot, monkeypa
     assert errs                                   # on_error вызван честно
 
 
-# --- router: «запусти …» fallback на лучший fuzzy-кандидат ---
-def test_router_zapusti_fuzzy_fallback(mini_ctx):
+# --- router: «запусти …» находит кириллическое приложение (nlower-поиск + точное совпадение, реальный путь) ---
+def test_router_zapusti_cyrillic_app(mini_ctx):
     from nexus.core.control import CommandRouter
-    mini_ctx.apps.list = lambda search="": [{"id": 3, "name": "Калькулятор", "path": ""}]
-    res = CommandRouter(mini_ctx, None).route("запусти калькулятор виндовс")
-    assert res["status"] == "DONE" and res["action"] == ("launch_app", 3)
+    mini_ctx.db.execute("INSERT INTO applications(name, path, source, discovered_at) VALUES(?, ?, ?, ?)",
+                        ("Калькулятор", r"C:\Windows\System32\calc.exe", "test", "2026-12-20T00:00:00"))
+    res = CommandRouter(mini_ctx, None).route("запусти калькулятор")   # раньше ASCII-LIKE не находил «Калькулятор»
+    assert res["status"] == "DONE" and res["action"][0] == "launch_app"
 
 
 # --- router: «открой сеть» → system_monitor (алиас) ---

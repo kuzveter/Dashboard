@@ -28,7 +28,9 @@ def _location_class(path: str) -> str:
     # (review cleanup); сегментный матчинг избегает ложных срабатываний «\template»
     if any(p in _SUSPICIOUS_SEGMENTS for p in parts) or "appdata\\local\\temp" in low:
         return "suspicious"
-    if any(low.startswith(s.lower().replace("/", "\\")) or s.lower() in low for s in _SYSTEM_PREFIXES):
+    # startswith для реальных префиксов; подстрока — только для нераскрытого %ProgramFiles%
+    expanded = tuple(s.lower().replace("/", "\\") for s in _SYSTEM_PREFIXES if not s.startswith("%"))
+    if low.startswith(expanded) or "%programfiles%" in low:
         return "system"
     return "user"
 

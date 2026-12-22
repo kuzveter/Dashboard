@@ -12,9 +12,11 @@ _MB = 1024 * 1024
 # GGUF metadata value types → (struct format, byte size)
 _GGUF_SCALARS = {0: ("B", 1), 1: ("b", 1), 2: ("H", 2), 3: ("h", 2), 4: ("I", 4),
                  5: ("i", 4), 6: ("f", 4), 7: ("?", 1), 10: ("Q", 8), 11: ("q", 8), 12: ("d", 8)}
-# caps against corrupt/hostile GGUF: deep nesting → RecursionError, huge arrays → memory (review cleanup)
+# caps against corrupt/hostile GGUF: deep nesting → RecursionError, huge arrays → memory (review cleanup).
+# Array cap accommodates REAL tokenizer arrays (Llama 3 ~128k, Qwen 2.5 ~152k, Gemma ~262k tokens);
+# a truncated/hostile file still fails at EOF (struct.error) regardless of the cap.
 _GGUF_MAX_DEPTH = 4
-_GGUF_MAX_ARRAY = 100_000
+_GGUF_MAX_ARRAY = 4_000_000
 
 
 def _read_value(f, typ, depth=0):

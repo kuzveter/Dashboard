@@ -56,7 +56,8 @@ class AppStore:
                "FROM applications a LEFT JOIN application_categories c ON c.id=a.category_id LEFT JOIN user_groups g ON g.id=a.group_id WHERE 1=1")
         p: list = []
         if search:
-            sql += " AND a.name LIKE ?"; p.append(f"%{search}%")
+            # nlower — Unicode-регистронезависимость (кириллица): «калькулятор» finds «Калькулятор»
+            sql += " AND nlower(a.name) LIKE nlower(?)"; p.append(f"%{search}%")
         if category_id:
             sql += " AND a.category_id=?"; p.append(category_id)
         if favorites:

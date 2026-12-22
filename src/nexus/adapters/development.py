@@ -127,7 +127,7 @@ def detect_msvc(vswhere_path: str | None = None, runner=run_cli, timeout: int = 
                            "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64",
                            "-property", "installationPath"], timeout=timeout)
     lines = (out or "").strip().splitlines()
-    path = lines[0].strip() if lines and lines[0].strip() else None
+    path = lines[0].strip().lstrip("\ufeff").strip() if lines and lines[0].strip() else None
     base = {"id": "msvc", "title": "MSVC (Visual Studio Build Tools)", "version": None,
             "source": "registry"}
     if rc == -1:
@@ -136,12 +136,12 @@ def detect_msvc(vswhere_path: str | None = None, runner=run_cli, timeout: int = 
     if rc == -2:
         return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
                 "detail": "не удалось запустить vswhere"}
+    if not path:                      # пустой вывод → «компонент не найден» (дружелюбнее, чем «код rc»)
+        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
+                "detail": "компонент VC.Tools не найден (vswhere вернул пусто)"}
     if rc != 0:
         return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
                 "detail": f"vswhere вернул код {rc}: {(err or out or '').strip()[:120]}"}
-    if not path:
-        return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
-                "detail": "компонент VC.Tools не найден (vswhere вернул пусто)"}
     if not os.path.isdir(path):
         return {**base, "found": False, "path": None, "status": "UNAVAILABLE",
                 "detail": f"каталог установки не существует: {path}"}

@@ -121,15 +121,15 @@ class KnowledgeStore:
     def link(self, from_id: int, to_id: int, kind: str = "related") -> None:
         if from_id == to_id:
             raise ValueError("self-link is not allowed")
-        # существование записей проверяем честно (ValueError, а не IntegrityError в GUI-слоте) и
-        # не допускаем дублей одной и той же связи — cleanup
-        for iid in (from_id, to_id):
-            if not self.db.query("SELECT id FROM knowledge_items WHERE id=?", (iid,)):
-                raise ValueError(f"item {iid} not found")
-        if self.db.query("SELECT id FROM knowledge_links WHERE from_item=? AND to_item=? AND kind=?",
-                         (from_id, to_id, kind)):
-            return
-        self.db.execute("INSERT INTO knowledge_links(from_item,to_item,kind) VALUES(?,?,?)", (from_id, to_id, kind))
+        # проверка существования + защита от дублей + вставка — в одной транзакции (атомарно)
+        with self.db._lock, self.db.conn:
+            for iid in (from_id, to_id):
+                if not self.db.conn.execute("SELECT id FROM knowledge_items WHERE id=?", (iid,)).fetchone():
+                    raise ValueError(f"item {iid} not found")
+            if self.db.conn.execute("SELECT id FROM knowledge_links WHERE from_item=? AND to_item=? AND kind=?",
+                                    (from_id, to_id, kind)).fetchone():
+                return
+            self.db.conn.execute("INSERT INTO knowledge_links(from_item,to_item,kind) VALUES(?,?,?)", (from_id, to_id, kind))
 
     def unlink(self, link_id: int) -> None:
         self.db.execute("DELETE FROM knowledge_links WHERE id=?", (link_id,))
