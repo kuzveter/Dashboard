@@ -132,6 +132,17 @@ DROP TABLE knowledge_files;
 ALTER TABLE knowledge_files_new RENAME TO knowledge_files;
 CREATE INDEX idx_knowledge_files_name ON knowledge_files(name);
 """),
+    (7, """-- Release 3.0 increment 8: extended plugins — commands/data-sources/widgets metadata.
+-- Handlers live in the loaded plugin module (in-memory); the DB stores metadata only.
+CREATE TABLE plugin_commands (
+  plugin_row_id INTEGER NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,
+  command_id TEXT NOT NULL, title TEXT NOT NULL, permission TEXT,
+  PRIMARY KEY(plugin_row_id, command_id));
+CREATE TABLE plugin_providers (
+  plugin_row_id INTEGER NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, name TEXT NOT NULL,
+  PRIMARY KEY(plugin_row_id, name));
+"""),
 ]
 
 SCHEMA_VERSION = MIGRATIONS[-1][0]

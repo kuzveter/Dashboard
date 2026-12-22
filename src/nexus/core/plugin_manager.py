@@ -42,12 +42,26 @@ class PluginContext:
     def log(self, action: str, result: str = "ok") -> None:
         self._manager.ctx.db.log_activity(f"plugin:{self.plugin_id}:{action}", result, "plugin")
 
+    # ---- extended plugins: commands / data sources / widgets (metadata in DB, handlers in-memory)
+    def register_command(self, command_id: str, title: str, handler, permission: str | None = None) -> None:
+        """Offer a command. Executes only while the plugin is active and (if `permission` set) granted."""
+        self._manager._register_command(self._row_id, self.plugin_id, command_id, title, handler, permission)
+
+    def register_data_source(self, name: str, fn) -> None:
+        self._manager._register_provider(self._row_id, self.plugin_id, "data", name, fn)
+
+    def register_widget(self, name: str, fn) -> None:
+        self._manager._register_provider(self._row_id, self.plugin_id, "widget", name, fn)
+
 
 class PluginManager:
     def __init__(self, ctx, plugins_dir: Path | None = None):
         self.ctx = ctx
         self.dir = Path(plugins_dir) if plugins_dir else Path(ctx.data_dir) / "plugins"
         self.loaded: dict[str, object] = {}
+        # extended plugins: in-memory handlers of ACTIVE plugins (metadata lives in the DB)
+        self._commands: dict[str, dict] = {}    # plugin_id -> {command_id: {title, handler, permission}}
+        self._providers: dict[str, dict] = {}   # plugin_id -> {name: {kind, fn}}
 
     # ---------- discovery / validation
     def validate_manifest(self, manifest: dict, plugin_dir: Path) -> list[str]:
@@ -163,6 +177,8 @@ class PluginManager:
     def deactivate(self, plugin_id: str) -> str:
         """Lifecycle: Deactivation/Unload. Returns the resulting state."""
         module = self.loaded.pop(plugin_id, None)
+        self._commands.pop(plugin_id, None)
+        self._providers.pop(plugin_id, None)
         row = self._row(plugin_id)
         if module is None:
             return "not loaded"
@@ -184,3 +200,82 @@ class PluginManager:
                         "state": r["state"], "loaded": r["plugin_id"] in self.loaded,
                         "permissions": self.granted_permissions(r["id"])})
         return out
+
+    # ---------- extended plugins: commands / data sources / widgets
+    def _register_command(self, row_id: int, plugin_id: str, command_id: str, title: str, handler, permission) -> None:
+        self._commands.setdefault(plugin_id, {})[command_id] = {"title": title, "handler": handler, "permission": permission}
+        self.ctx.db.execute(
+            "INSERT OR REPLACE INTO plugin_commands(plugin_row_id, command_id, title, permission) VALUES(?,?,?,?)",
+            (row_id, command_id, title, permission))
+
+    def _register_provider(self, row_id: int, plugin_id: str, kind: str, name: str, fn) -> None:
+        self._providers.setdefault(plugin_id, {})[name] = {"kind": kind, "fn": fn}
+        self.ctx.db.execute(
+            "INSERT OR REPLACE INTO plugin_providers(plugin_row_id, kind, name) VALUES(?,?,?)",
+            (row_id, kind, name))
+
+    def commands_for(self, plugin_id: str) -> list[dict]:
+        """Command metadata registered by a plugin (DB; survives deactivation for display)."""
+        row = self._row(plugin_id)
+        if row is None:
+            return []
+        return [dict(r) for r in self.ctx.db.query(
+            "SELECT command_id, title, permission FROM plugin_commands WHERE plugin_row_id=? ORDER BY command_id", (row["id"],))]
+
+    def providers_for(self, plugin_id: str, kind: str | None = None) -> list[dict]:
+        row = self._row(plugin_id)
+        if row is None:
+            return []
+        sql = "SELECT kind, name FROM plugin_providers WHERE plugin_row_id=?"
+        params = [row["id"]]
+        if kind:
+            sql += " AND kind=?"
+            params.append(kind)
+        return [dict(r) for r in self.ctx.db.query(sql + " ORDER BY kind, name", params)]
+
+    def active_commands(self) -> list[dict]:
+        """Commands offered by currently ACTIVE (loaded) plugins — for router/palette."""
+        out = []
+        for plugin_id in self.loaded:
+            for command_id, meta in self._commands.get(plugin_id, {}).items():
+                if not command_id or not meta.get("title"):
+                    continue                      # skip empty ids/titles (review focus)
+                out.append({"plugin_id": plugin_id, "command_id": command_id,
+                            "title": meta["title"], "permission": meta.get("permission")})
+        return out
+
+    def run_command(self, plugin_id: str, command_id: str) -> dict:
+        """Execute a plugin command. Gated: plugin loaded + command permission granted. Honest errors."""
+        module = self.loaded.get(plugin_id)
+        row = self._row(plugin_id)
+        if module is None or row is None:
+            return {"ok": False, "error": "плагин не активен"}
+        meta = self._commands.get(plugin_id, {}).get(command_id)
+        if meta is None:
+            return {"ok": False, "error": "команда не найдена"}
+        pctx = PluginContext(self, row["id"], plugin_id, self.granted_permissions(row["id"]))
+        perm = meta.get("permission")
+        if perm and not pctx.has(perm):
+            return {"ok": False, "error": f"нет разрешения: {perm}"}
+        try:
+            result = meta["handler"](pctx)
+            self.ctx.db.log_activity(f"plugin:{plugin_id}:command:{command_id}", "ok", "plugin")
+            return {"ok": True, "result": result}
+        except Exception as e:
+            self.ctx.db.log_activity(f"plugin:{plugin_id}:command:{command_id}", f"error: {e}", "plugin")
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+    def read_provider(self, plugin_id: str, name: str) -> dict:
+        """Read a plugin data source / widget. Gated: plugin loaded. Honest errors."""
+        module = self.loaded.get(plugin_id)
+        row = self._row(plugin_id)
+        if module is None or row is None:
+            return {"ok": False, "error": "плагин не активен"}
+        meta = self._providers.get(plugin_id, {}).get(name)
+        if meta is None:
+            return {"ok": False, "error": "провайдер не найден"}
+        pctx = PluginContext(self, row["id"], plugin_id, self.granted_permissions(row["id"]))
+        try:
+            return {"ok": True, "data": meta["fn"](pctx), "kind": meta["kind"]}
+        except Exception as e:
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
