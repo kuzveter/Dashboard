@@ -262,10 +262,15 @@ class NexusMemoryPage(BasePage):
             path, _ = QFileDialog.getSaveFileName(self, "Экспорт базы знаний", "nexus_memory.json", "JSON (*.json)")
         if not path:
             return
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(self.store.export_json(), f, ensure_ascii=False, indent=1)
-        self.index_status.setText(f"Экспортировано: {path}")
-        return path
+        self.index_status.setText("Экспортирую…")
+        def work():
+            data = self.store.export_json()
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(data, f, ensure_ascii=False, indent=1)
+            return path
+        self.run_async(self.ctx, work,
+                       lambda p: self.index_status.setText(f"Экспортировано: {p}"),
+                       lambda e: self.index_status.setText(f"Экспорт: {e}"), key="export")
 
     def clear_ui(self):
         if not confirm(self, "Очистка базы знаний", "Удалить все записи базы знаний (заметки, теги, связи)? Каталоги индексации останутся."):

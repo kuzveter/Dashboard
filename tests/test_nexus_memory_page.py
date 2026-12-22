@@ -97,8 +97,26 @@ def test_index_tab_add_scan_search_export(window, mini_ctx, qtbot, tmp_path):
     assert rows and rows[0]["ext"] == ".md"
     out = tmp_path / "export.json"
     page.export_ui(str(out))
+    qtbot.waitUntil(lambda: out.exists(), timeout=8000)
     data = json.loads(out.read_text(encoding="utf-8"))
     assert "items" in data and "tags" in data
+
+
+def test_export_ui_non_blocking(window, mini_ctx, qtbot, monkeypatch, tmp_path):
+    """deferred-minor fix: экспорт вне GUI-потока — export_ui возвращает до записи файла."""
+    import time
+    page = window.pages["nexus_memory"]
+    out = tmp_path / "export.json"
+    called = []
+    def slow_export():
+        called.append(1)
+        time.sleep(0.4)
+        return {"items": [], "tags": []}
+    monkeypatch.setattr(page.store, "export_json", slow_export)
+    page.export_ui(str(out))
+    assert not out.exists()          # export_ui не заблокировал GUI — файл ещё не записан
+    qtbot.waitUntil(lambda: out.exists(), timeout=5000)
+    assert called
 
 
 def test_clear_keeps_locations(window, mini_ctx, qtbot, monkeypatch, tmp_path):
