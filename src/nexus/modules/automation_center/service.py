@@ -111,7 +111,12 @@ def _act_open_path(path, ok_text):
 
 
 def _act_open_folder(params, ctx, gate):
-    return _act_open_path(params.get("path"), "открыта папка")
+    path = params.get("path")
+    if not path or not Path(path).exists():
+        return False, f"путь не найден: {path}"
+    if not gate.request("EXECUTE_APPLICATION", f"сценарий: открыть папку {path}", confirm=None, source="automation"):
+        return False, "не подтверждено"
+    return _act_open_path(path, "открыта папка")
 
 
 def _act_open_project(params, ctx, gate):
@@ -121,6 +126,10 @@ def _act_open_project(params, ctx, gate):
             if p["id"] == params["project_id"]:
                 path = p["path"]
                 break
+    if not path or not Path(path).exists():
+        return False, f"путь не найден: {path}"
+    if not gate.request("EXECUTE_APPLICATION", f"сценарий: открыть проект {path}", confirm=None, source="automation"):
+        return False, "не подтверждено"
     return _act_open_path(path, "открыт проект")
 
 
@@ -131,6 +140,8 @@ def _act_open_vscode(params, ctx, gate):
     path = params.get("path") or "."
     if not Path(path).exists():
         return False, f"путь не найден: {path}"
+    if not gate.request("EXECUTE_APPLICATION", f"сценарий: VS Code {path}", confirm=None, source="automation"):
+        return False, "не подтверждено"
     kw = {"creationflags": subprocess.CREATE_NO_WINDOW} if hasattr(subprocess, "CREATE_NO_WINDOW") else {}
     subprocess.Popen([exe, path], **kw)
     return True, f"VS Code: {path}"
@@ -140,6 +151,8 @@ def _act_open_terminal(params, ctx, gate):
     path = params.get("path") or "."
     if not Path(path).exists():
         return False, f"путь не найден: {path}"
+    if not gate.request("EXECUTE_APPLICATION", f"сценарий: терминал в {path}", confirm=None, source="automation"):
+        return False, "не подтверждено"
     if sys.platform == "win32":
         subprocess.Popen(["cmd"], cwd=path, creationflags=subprocess.CREATE_NEW_CONSOLE)
     else:
@@ -152,6 +165,8 @@ def _act_run_backup_profile(params, ctx, gate):
     pid = params.get("profile_id")
     if not pid:
         return False, "не указан profile_id"
+    if not gate.request("WRITE_FILES", "сценарий: резервная копия профиля", confirm=None, source="automation"):
+        return False, "не подтверждено"
     try:
         res = backup_run(ctx.db, int(pid))
     except BackupError as e:

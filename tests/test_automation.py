@@ -78,6 +78,29 @@ def test_engine_runs_whitelisted_steps_and_logs(db):
     assert "шагов 5" in row and "успешно 2" in row
 
 
+def test_automation_gated_actions_log_permission(db, tmp_path, monkeypatch):
+    """deferred-minor fix: open_*/terminal/backup actions проходят PermissionGate (аудит-лог)."""
+    popped, started = [], []
+    monkeypatch.setattr(auto.subprocess, "Popen", lambda *a, **kw: popped.append(a))
+    monkeypatch.setattr(auto.os, "startfile", lambda p: started.append(p))
+    import nexus.modules.backup_center.service as bcs
+    monkeypatch.setattr(bcs, "run_profile", lambda db_, pid_: {"archive": "x.zip", "integrity": "ok"})
+    ctx = make_ctx(db)
+    st = auto.AutomationStore(ctx.db)
+    pid = st.add_profile("Gated")
+    st.set_actions(pid, [
+        ("open_folder", {"path": str(tmp_path)}),
+        ("open_terminal", {"path": str(tmp_path)}),
+        ("run_backup_profile", {"profile_id": 1}),
+    ])
+    res = auto.run_profile(ctx, pid)
+    assert all(r["ok"] for r in res["results"]), res["results"]
+    logs = [r["action"] for r in ctx.db.query("SELECT action FROM activity_log WHERE action LIKE 'permission:%'")]
+    assert logs.count("permission:EXECUTE_APPLICATION") == 2   # open_folder + open_terminal
+    assert logs.count("permission:WRITE_FILES") == 1           # run_backup_profile
+    assert started and popped                                   # side effects вызваны через моки
+
+
 def test_engine_reports_unknown_kind(db):
     ctx = make_ctx(db)
     st = auto.AutomationStore(ctx.db)
