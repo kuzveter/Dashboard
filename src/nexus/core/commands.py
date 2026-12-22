@@ -36,6 +36,7 @@ MODULE_KEYWORDS: dict[str, str] = {
     "notifications": "уведомления оповещения колокольчик",
     "plugin_manager": "плагины расширения модули",
     "nexus_memory": "база знаний память заметки знания связи индекс файлов",
+    "entity_graph": "граф сущности связи данных graph connections узла рёбра граф",
     "storage_intelligence": "хранилище место диски большие файлы дубликаты занятое",
     "developer_center": "окружение инструменты разработку разработчик developer python git node пути зависимости",
     "settings": "настройки параметры тема приватность",

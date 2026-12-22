@@ -65,6 +65,7 @@ MODULE_ALIASES: dict[str, str] = {
     "nexus_memory": "базу знаний база знаний память знания заметки",
     "storage_intelligence": "хранилище место диски большие файлы дубликаты дубля",
     "developer_center": "окружение инструменты разработку разработчик developer окружение python git node пути пути зависимости",
+    "entity_graph": "граф сущности связи данных graph connections узла рёбра граф",
 }
 
 _METRIC_WORDS = {"cpu": "cpu", "процессор": "cpu", "про": "cpu", "ram": "ram", "память": "ram",
@@ -262,6 +263,8 @@ class CommandRouter:
             return {"status": "DONE", "text": "Открываю AI Command Center → Resource Planner.", "action": ("page", "ai_center")}
         if re.match(r"^(?:зависимости|что\s+нужно\s+для\s+проекта|dependency)", q):
             return {"status": "DONE", "text": "Открываю Environment & Developer Center → Зависимости.", "action": ("page", "developer_center")}
+        if re.match(r"^(?:граф|граф\s+сущностей|связи\s+данных|entity\s*graph)", q):
+            return {"status": "DONE", "text": "Открываю Entity Graph — граф сущностей.", "action": ("page", "entity_graph")}
 
         # найди <q> — глобальный поиск
         m = re.match(r"^(?:найди|найти|поиск)\s+(.+)$", q)

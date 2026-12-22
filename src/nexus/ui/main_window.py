@@ -25,6 +25,7 @@ from nexus.ui.pages.hardware_center_page import HardwareCenterPage
 from nexus.ui.pages.intelligence_page import IntelligencePage
 from nexus.ui.pages.notifications_page import NotificationsPage
 from nexus.ui.pages.nexus_memory_page import NexusMemoryPage
+from nexus.ui.pages.entity_graph_page import EntityGraphPage
 from nexus.ui.pages.storage_intelligence_page import StoragePage
 from nexus.ui.pages.developer_center_page import DeveloperCenterPage
 from nexus.ui.pages.plugin_manager_page import PluginManagerPage
@@ -108,6 +109,7 @@ class MainWindow(QMainWindow):
             "automation_center": lambda: AutomationCenterPage(ctx),
             "notifications": lambda: NotificationsPage(ctx),
             "nexus_memory": lambda: NexusMemoryPage(ctx),
+            "entity_graph": lambda: EntityGraphPage(ctx),
             "storage_intelligence": lambda: StoragePage(ctx),
             "developer_center": lambda: DeveloperCenterPage(ctx),
             "plugin_manager": lambda: PluginManagerPage(ctx),
