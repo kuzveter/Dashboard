@@ -15,7 +15,21 @@ from nexus.ui.components.common import fill_table, make_table
 from nexus.ui.pages.base import BasePage
 
 _KIND_LABELS = {"note": "Заметка", "app": "Программа", "project": "Проект", "ai_model": "AI-модель",
-                "error": "Ошибка", "fix": "Исправление", "indexed_file": "Файл"}
+                "error": "Ошибка", "fix": "Исправление", "indexed_file": "Файл",
+                "tool": "Инструмент", "process": "Процесс", "event": "Событие"}
+# Цвета узлов по kind (знания — синий по умолчанию; runtime — distinct)
+_KIND_COLORS = {"tool": QColor(62, 207, 110), "process": QColor(255, 159, 67), "event": QColor(163, 123, 255)}
+_DEFAULT_NODE_COLOR = QColor(79, 140, 255)
+# Стиль рёбер по relation: (цвет, толщина, стиль)
+_RELATION_PEN = {
+    "link": (QColor(79, 140, 255), 2, Qt.SolidLine),
+    "requires": (QColor(62, 207, 110), 2, Qt.SolidLine),
+    "runs": (QColor(255, 159, 67), 2, Qt.SolidLine),
+    "tag": (QColor(130, 130, 130, 110), 1, Qt.DashLine),
+    "in": (QColor(255, 159, 67, 150), 1, Qt.DashLine),
+    "launch": (QColor(163, 123, 255, 150), 1, Qt.DashLine),
+}
+_RUNTIME_KINDS = ("tool", "process", "event")
 
 
 class EntityGraphPage(BasePage):
@@ -35,6 +49,15 @@ class EntityGraphPage(BasePage):
         self.relation_filter.addItem("только общие теги", "tag")
         self.relation_filter.currentIndexChanged.connect(lambda *_: self._fill_connections())
         row.addWidget(self.relation_filter)
+        row.addWidget(QLabel("Узлы:"))
+        self.kind_filter = QComboBox()
+        self.kind_filter.addItem("все сущности", "")
+        self.kind_filter.addItem("знания", "knowledge")
+        self.kind_filter.addItem("инструменты", "tool")
+        self.kind_filter.addItem("процессы", "process")
+        self.kind_filter.addItem("события", "event")
+        self.kind_filter.currentIndexChanged.connect(lambda *_: self._draw_visual(self._graph))
+        row.addWidget(self.kind_filter)
         row.addStretch(1)
         self.layout_.addLayout(row)
 
@@ -72,8 +95,9 @@ class EntityGraphPage(BasePage):
     def refresh_graph(self):
         def work():
             # автосинк каталогов в базу знаний (идемпотентно), затем граф из реальных данных
+            # (include_runtime: + инструменты/процессы/событы как узлы)
             sync_references(self.store, self.ctx.apps, self.ctx.projects, self.ctx.ai)
-            return eg.build_graph(self.ctx)
+            return eg.build_graph(self.ctx, include_runtime=True)
         self.status_l.setText("Строю граф…")
         self.run_async(self.ctx, work, self._render, lambda e: self.status_l.setText(f"Граф: {e}"), key="graph")
 
@@ -86,14 +110,31 @@ class EntityGraphPage(BasePage):
         if st["nodes"] == 0:
             self.status_l.setText("Граф пуст — добавьте сущности в Nexus Memory (заметки, теги, связи).")
             return
-        text = (f"Узлов: {st['nodes']} · Связей: {st['edges']} (явных: {st['links']}, по тегам: {st['tag_edges']})")
+        bk = st.get("by_kind", {})
+        knowledge = sum(v for k, v in bk.items() if k not in _RUNTIME_KINDS)
+        text = (f"Узлов: {st['nodes']} (знаний: {knowledge} · инструментов: {bk.get('tool', 0)} · "
+                f"процессов: {bk.get('process', 0)} · событий: {bk.get('event', 0)}) · Связей: {st['edges']}")
+        rel = st.get("relations", {})
+        rt = [f"{r}: {n}" for r, n in sorted(rel.items()) if r in ("requires", "runs", "in", "launch")]
+        if rt:
+            text += " (" + ", ".join(rt) + ")"
         if st["skipped_tag_groups"]:
             text += f" · пропущено больших групп тегов: {st['skipped_tag_groups']}"
         self.status_l.setText(text)
 
+    def _visible_nodes(self, graph):
+        """Узлы по фильтру kind (фильтр влияет только на визуал; таблица связей — по relation)."""
+        kf = self.kind_filter.currentData()
+        nodes = graph.get("nodes", [])
+        if not kf:
+            return nodes
+        if kf == "knowledge":
+            return [n for n in nodes if n["kind"] not in _RUNTIME_KINDS]
+        return [n for n in nodes if n["kind"] == kf]
+
     def _draw_visual(self, graph):
         self.scene.clear()
-        nodes = graph["nodes"]
+        nodes = self._visible_nodes(graph)
         if not nodes:
             return
         radius = 60 + 14 * len(nodes)
@@ -106,16 +147,15 @@ class EntityGraphPage(BasePage):
             item = self.scene.addText(label)
             item.setPos(x, y)
             item.setZValue(1)
+            item.setDefaultTextColor(_KIND_COLORS.get(node["kind"], _DEFAULT_NODE_COLOR))
         for e in graph["edges"]:
             if e["from"] in pos and e["to"] in pos:
                 (x1, y1), (x2, y2) = pos[e["from"]], pos[e["to"]]
                 line = self.scene.addLine(x1, y1, x2, y2)
-                if e["relation"] == "tag":
-                    line.setPen(QPen(QColor(130, 130, 130, 110), 1, Qt.DashLine))
-                else:
-                    line.setPen(QPen(QColor(79, 140, 255), 2))
+                color, width, style = _RELATION_PEN.get(e["relation"], (QColor(130, 130, 130), 1, Qt.SolidLine))
+                line.setPen(QPen(color, width, style))
                 line.setZValue(0)          # рёбра под узлами
-        # сцена охватывает все узлы (иначе крупные графы уезжают за вьюпорт) — review cleanup #6
+        # сцена охватывает все видимые узлы (иначе крупные графы уезжают за вьюпорт)
         if nodes:
             self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-50, -50, 50, 50))
             try:
