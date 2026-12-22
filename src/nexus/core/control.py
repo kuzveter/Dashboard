@@ -269,5 +269,16 @@ class CommandRouter:
                 return {"status": "FAILED", "text": f"Журнал недоступен: {e}", "action": None}
             return {"status": "DONE", "text": f"Ошибок за сегодня: {n}", "action": None}
 
+        # расширенные плагины: команды АКТИВНЫХ плагинов (spec §19) — fallback после встроенных команд
+        try:
+            plug_cmds = self.ctx.plugins.active_commands()
+        except Exception:
+            plug_cmds = []
+        for c in plug_cmds:
+            t = (c["title"] or "").strip().lower()
+            if t and (t == q or (len(t) >= 3 and t in q)):
+                return {"status": "DONE", "text": f"Выполняю команду плагина «{c['title']}»",
+                        "action": ("plugin_command", f"{c['plugin_id']}:{c['command_id']}")}
+
         # ничего не подошло — честный отказ, ничего не выполняем
-        return {"status": "UNKNOWN", "text": "Команда не распознана. NEXUS CONTROL работает только по разрешённому списку: «открой <раздел>», «покажи загрузку CPU/RAM/GPU», «запусти <программа>», «найди <запрос>», «ошибки за сегодня».", "action": None}
+        return {"status": "UNKNOWN", "text": "Команда не распознана. NEXUS CONTROL работает только по разрешённому списку: «открой <раздел>», «покажи загрузку CPU/RAM/GPU», «запусти <программа>», «найди <запрос>», «ошибки за сегодня» + команды активных плагинов.", "action": None}

@@ -156,3 +156,72 @@ def test_active_commands_only_active(mgr):
     assert "hello" in active and "write" in active
     m.deactivate("extplug")
     assert m.active_commands() == []
+
+
+# ================= Task 2: router + run_search_action + palette =================
+from nexus.core.application import AppContext
+from nexus.core.control import CommandRouter
+from nexus.ui.main_window import MainWindow
+
+import pytest as _pytest
+
+
+@pytest.fixture
+def app_ctx(tmp_path):
+    ctx = AppContext(base=tmp_path / "ctxdata")
+    ctx.config.set("close_to_tray", False)
+    return ctx
+
+
+@pytest.fixture
+def window(app_ctx, qapp):
+    w = MainWindow(app_ctx)
+    w.show()
+    yield w
+    w.close()
+
+
+def _activate_plugin_cmd(ctx):
+    d = ctx.data_dir / "plugins" / "extplug"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "id": "extplug", "name": "Ext Plug", "version": "1.0.0", "entry": "plugin.py",
+        "author": "qa", "description": "ext", "permissions": ["WRITE_FILES"]}), encoding="utf-8")
+    (d / "plugin.py").write_text(PLUGIN_BODY, encoding="utf-8")
+    ctx.plugins.discover_and_register()
+    ctx.plugins.activate("extplug")
+
+
+def test_router_plugin_command(window, app_ctx):
+    _activate_plugin_cmd(app_ctx)
+    r = CommandRouter(app_ctx, None)
+    res = r.route("Привет")
+    assert res["status"] == "DONE" and res["action"] == ("plugin_command", "extplug:hello")
+
+
+def test_router_unknown_unaffected(window, app_ctx):
+    r = CommandRouter(app_ctx, None)
+    assert r.route("квантовый самоцвет")["status"] == "UNKNOWN"
+
+
+def test_run_search_action_plugin_command(window, app_ctx, qtbot):
+    _activate_plugin_cmd(app_ctx)
+    window.run_search_action({"action": ("plugin_command", "extplug:hello")})
+    assert "hello from plugin" in window.status.text()
+
+
+def test_run_search_action_plugin_not_active(window, app_ctx, qtbot):
+    window.run_search_action({"action": ("plugin_command", "extplug:hello")})
+    assert "не активен" in window.status.text()
+
+
+def test_palette_shows_and_runs_plugin_command(window, app_ctx, qtbot):
+    _activate_plugin_cmd(app_ctx)
+    p = window.palette
+    qtbot.addWidget(p)
+    p.open_()
+    p.filter_input.setText("привет")
+    assert p.matches_count() >= 1
+    p.select_command("plugin:extplug:hello")
+    p.execute_current()
+    qtbot.waitUntil(lambda: "hello from plugin" in window.status.text(), timeout=5000)

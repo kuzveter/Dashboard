@@ -281,6 +281,17 @@ class MainWindow(QMainWindow):
 
             self.ctx.workers.submit(auto.run_profile, on_result, on_error, self.ctx, val)
             self.status.setText(f"Сценарий «{name}» выполняется…")
+        elif kind == "plugin_command":
+            # расширенные плагины: команда активного плагина (гейт внутри PluginManager.run_command)
+            pid, _, cid = val.partition(":")
+            try:
+                res = self.ctx.plugins.run_command(pid, cid)
+            except Exception as e:
+                res = {"ok": False, "error": str(e)}
+            if res.get("ok"):
+                self.status.setText(f"Плагин {pid}: {res.get('result')}")
+            else:
+                self.status.setText(f"Плагин {pid}: {res.get('error', 'ошибка')}")
 
     def _restore(self):
         self.showNormal(); self.activateWindow()

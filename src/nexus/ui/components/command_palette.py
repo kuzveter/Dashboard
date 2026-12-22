@@ -116,12 +116,28 @@ class CommandPalette(QDialog):
         self.ctx.workers.submit(lambda: router.route(text), done, lambda e: self.status_line.setText(f"Ошибка: {e}"))
 
     # ---- internals
+    def _plugin_commands(self) -> list:
+        """Commands offered by active plugins, as Command-compatible entries (category «Плагин»)."""
+        try:
+            from nexus.core.commands import Command
+            out = []
+            for c in self.ctx.plugins.active_commands():
+                if not c.get("title"):
+                    continue
+                out.append(Command(
+                    id=f"plugin:{c['plugin_id']}:{c['command_id']}", title=c["title"], category="Плагин",
+                    handler=lambda ctx_, window_, pid=c["plugin_id"], cid=c["command_id"]: ("plugin_command", f"{pid}:{cid}"),
+                    keywords="плагин " + (c["title"] or "").lower()))
+            return out
+        except Exception:
+            return []
+
     def _refill(self) -> None:
         if self._history_mode:
             self._fill_history()
             return
         q = self.filter_input.text().strip().lower()
-        self._matches = [c for c in self.registry.all()
+        self._matches = [c for c in (self.registry.all() + self._plugin_commands())
                          if not q or q in c.title.lower() or q in c.id.lower() or q in (c.keywords or "").lower()]
         favs = get_favorites(self.ctx)
         self._matches.sort(key=lambda c: 0 if c.id in favs else 1)   # stable: избранное наверх
