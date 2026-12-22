@@ -44,11 +44,11 @@
   - include_runtime=True → + tool-узлы (`tool:<id>`, kind "tool"), process-узлы (`proc:<pid>`, kind "process", топ-40 по rss), event-узлы (`event:<id>`, kind "event", latest events_limit); рёбра: project→tool «requires» (analyze_project + ref `project:<id>`), app→process «runs» (exe path == app path, ref `app:<id>`), process→project «in» (exe под путём проекта), event→app «launch» («launch X» → app по имени).
   - stats дополняется `by_kind` (счётчики узлов по kind) и `relations` (счётчики рёбер по relation).
 - Источники инъектируемы (tools/procs) для тестов; default из ctx (detect_all/detect_msvc, monitor.latest_procs, activity_log) с try/except.
-- [ ] **Step 1: RED** — тесты: include_runtime=False без регрессии (существующие 6 зелёные); tool-узлы + project→tool requires (проект techs=["Python"], tools python/pip found, knowledge_item ref project:<id>); process→app runs (exe == app path); process→project in (exe под путём проекта); event→app launch («launch MyApp» + приложение MyApp); пустые источники (нет procs/monitor) → без runtime-узлов, не падение; проект без knowledge_item → нет requires-ребра; кэпы (50 процессов → 40); by_kind/relations в stats; дедуп смешанных id.
-- [ ] **Step 2: Run — FAIL.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run — PASS + существующие test_entity_graph зелёные.**
-- [ ] **Step 5: Commit** `feat: entity graph runtime nodes — tools/processes/events with real edges`.
+- [x] **Step 1: RED** — тесты: include_runtime=False без регрессии (существующие 6 зелёные); tool-узлы + project→tool requires (проект techs=["Python"], tools python/pip found, knowledge_item ref project:<id>); process→app runs (exe == app path); process→project in (exe под путём проекта); event→app launch («launch MyApp» + приложение MyApp); пустые источники (нет procs/monitor) → без runtime-узлов, не падение; проект без knowledge_item → нет requires-ребра; кэпы (50 процессов → 40); by_kind/relations в stats; дедуп смешанных id.
+- [x] **Step 2: Run — FAIL.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run — PASS + существующие test_entity_graph зелёные.**
+- [x] **Step 5: Commit** `feat: entity graph runtime nodes — tools/processes/events with real edges`.
 
 ### Task 2: страница — runtime-узлы в визуале + статус + фильтр kind
 
@@ -62,15 +62,15 @@
 - Статус: «Узлов: N (знаний X · инструментов Y · процессов Z · событий W) · Связей: M».
 - Фильтр kind (combo: все/знания/инструменты/процессы/события) — фильтрует визуал + таблицу связей + related-combo.
 - related-combo: все узлы с префиксами kind.
-- [ ] **Step 1: RED** — тесты: on_show строит граф с runtime-узлами (инъекция не возможна через страницу — используем реальные: вставка app+project+event в БД, monitor=None → tool-узлы из detect_all? нет — detect_all реальный медленный; лучше: страница тест через monkeypatch eg.build_graph? нет. Используем: вставка knowledge_items + apps + projects + activity_log; procs через monkeypatch ctx.monitor? Сложно. Альтернатива: протестировать статус/визуал на графе без процессов (monitor None) — tool-узлы из detect_all реальны (медленно, но ok в тесте? detect_all ~1-3s). Хм. Лучше: page тест через monkeypatch service.build_graph чтобы вернуть фиксированный граф с runtime-узлами, проверить рендер (цвета/статус/фильтр). + service-тесты (Task 1) покрывают логику.
-- [ ] **Step 2: Run — FAIL.**
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run — PASS + верификация половинами (NEX-10).**
-- [ ] **Step 5: Commit** `feat: entity graph page — runtime node colors, kind filter, status counts`.
+- [x] **Step 1: RED** — тесты: on_show строит граф с runtime-узлами (инъекция не возможна через страницу — используем реальные: вставка app+project+event в БД, monitor=None → tool-узлы из detect_all? нет — detect_all реальный медленный; лучше: страница тест через monkeypatch eg.build_graph? нет. Используем: вставка knowledge_items + apps + projects + activity_log; procs через monkeypatch ctx.monitor? Сложно. Альтернатива: протестировать статус/визуал на графе без процессов (monitor None) — tool-узлы из detect_all реальны (медленно, но ok в тесте? detect_all ~1-3s). Хм. Лучше: page тест через monkeypatch service.build_graph чтобы вернуть фиксированный граф с runtime-узлами, проверить рендер (цвета/статус/фильтр). + service-тесты (Task 1) покрывают логику.
+- [x] **Step 2: Run — FAIL.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run — PASS + верификация половинами (NEX-10).**
+- [x] **Step 5: Commit** `feat: entity graph page — runtime node colors, kind filter, status counts`.
 
 ### Task 3: Документация + релиз
 
-- [ ] CHANGELOG, PROJECT_STATUS, docs/04_modules.md, RELEASE_NOTES; верификация половинами; PyInstaller; robocopy; живой запуск EXE; коммит; push (credentials — иначе локально); память проекта.
+- [x] CHANGELOG, PROJECT_STATUS, docs/04_modules.md, RELEASE_NOTES; верификация половинами; PyInstaller; robocopy; живой запуск EXE; коммит; push (credentials — иначе локально); память проекта.
 
 ## Self-review
 
