@@ -143,7 +143,13 @@ class CommandRouter:
                     if a == t:
                         s = len(t)
                     elif len(a) >= 4 and len(t) >= 4 and (t.startswith(a) or a.startswith(t)):
-                        s = len(t)
+                        if t.startswith(a) and len(t) > len(a):
+                            # алива — префикс более длинного токена: отказ, если остаток кирилличный
+                            # («граф» не должен хватать «график»); цифровые суффиксы («python3») ок
+                            rest = t[len(a):]
+                            s = 0 if any("\u0400" <= ch <= "\u04FF" for ch in rest) else len(t)
+                        else:
+                            s = len(t)   # частичный ввод аливы («сущн» → «сущности»)
                     else:
                         cp = 0
                         for ca, ct in zip(a, t):

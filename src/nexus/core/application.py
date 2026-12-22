@@ -40,6 +40,10 @@ class AppContext:
         self.projects = ProjectStore(self.db, self.config)
         self.ai = AiStore(self.db, self.config)
         self.bookmarks = Bookmarks(self.db)
+        from nexus.modules.nexus_memory.store import KnowledgeStore
+        from nexus.modules.nexus_memory.indexer import FileIndexer
+        self.memory = KnowledgeStore(self.db)
+        self.fileindex = FileIndexer(self.db)
         from nexus.core.permissions import PermissionGate
         self.permissions = PermissionGate(self.db)
         self.services = ServiceManager()

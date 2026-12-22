@@ -21,3 +21,12 @@ def test_linechart_transparent_background():
     from nexus.ui.components.chart import LineChart
     c = LineChart()
     assert c._pw.backgroundBrush().style() == Qt.BrushStyle.NoBrush  # фон красит тема
+
+
+def test_chart_x_axis_relative_seconds(qtbot):
+    """ось X — относительные секунды (t - t0), а не нормализация в [t0, t0+1]."""
+    from nexus.ui.components.chart import LineChart
+    c = LineChart()
+    c.set_series({"cpu": [(100.0, 10.0), (130.0, 20.0)]})
+    xs = c._plot_items[0].getData()[0]
+    assert list(xs) == [0.0, 30.0]

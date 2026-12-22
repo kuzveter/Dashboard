@@ -18,6 +18,14 @@ def test_migration_5_creates_knowledge_tables(mini_ctx):
         assert rows, f"missing table {table}"
 
 
+def test_app_context_has_memory_and_fileindex(mini_ctx):
+    """ctx.memory / ctx.fileindex доступны из AppContext (лёгкие конструкторы, без циклов)."""
+    from nexus.modules.nexus_memory.indexer import FileIndexer
+    assert isinstance(mini_ctx.memory, KnowledgeStore)
+    assert isinstance(mini_ctx.fileindex, FileIndexer)
+    assert mini_ctx.memory.add_item("note", "via ctx") > 0
+
+
 def test_item_crud_and_change_history(mini_ctx):
     store = KnowledgeStore(mini_ctx.db)
     iid = store.add_item("note", "Идея: хоткей для палитры", detail="Ctrl+K уже занят поиском")

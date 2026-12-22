@@ -49,14 +49,13 @@ class LineChart(QWidget):
         self._plot_items = []
         if has:
             pts_all = [pt for s in series.values() for pt in s]
-            t0, t1 = min(t for t, _ in pts_all), max(t for t, _ in pts_all)
-            span = max(t1 - t0, 1e-9)
+            t0 = min(t for t, _ in pts_all)
             vmax = self.fixed_max or max(max(v for _, v in pts_all), 1e-9) * 1.1
             for idx, (name, pts) in enumerate(series.items()):
                 if len(pts) < 2:
                     continue
                 item = self._plot_box.plot(
-                    [t0 + (t - t0) / span for t, _ in pts],
+                    [t - t0 for t, _ in pts],
                     [min(v, vmax) for _, v in pts],
                     name=name,
                     pen=pg.mkPen(PALETTE[idx % len(PALETTE)], width=2),
