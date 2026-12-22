@@ -27,6 +27,16 @@ def pump(n=3):
         QApplication.processEvents(); time.sleep(0.15)
 
 
+def wait_for_sample(win, timeout=20.0):
+    """Детерминированно ждём первый сэмпл монитора: первый тик собирает GPU/процессы/диски
+    и может идти дольше фиксированного pump-окна (иначе тайминг-флактивность)."""
+    import time
+    deadline = time.monotonic() + timeout
+    while win.ctx.monitor.latest is None and time.monotonic() < deadline:
+        QApplication.processEvents(); time.sleep(0.1)
+    return win.ctx.monitor.latest
+
+
 def test_all_pages_navigable_and_built(win):
     for m in MODULES:
         win.show_page(m.id)
@@ -36,8 +46,7 @@ def test_all_pages_navigable_and_built(win):
 
 
 def test_monitor_feeds_ui(win):
-    pump(6)
-    s = win.ctx.monitor.latest
+    s = wait_for_sample(win)
     assert s and s["cpu"] is not None and s["mem"]["total"] > 0
     win.show_page("system_monitor"); pump(3)
     assert "CPU:" in win.pages["system_monitor"].cpu_info.text()
@@ -52,7 +61,8 @@ def test_command_center_layout_customization(win):
     cfg = cc.layout_cfg(); cfg[1]["visible"] = False
     win.ctx.config.set("cc_layout", cfg); cc.rebuild()
     assert "cpu" not in cc.labels and "ram" in cc.labels
-    win.ctx.config.set("cc_hidden_rows", ["ram.swap"]); win.show_page("command_center"); pump(2)
+    win.ctx.config.set("cc_hidden_rows", ["ram.swap"]); win.show_page("command_center")
+    wait_for_sample(win); pump(2)
     assert "Swap" not in cc.labels["ram"].text() and "Использовано" in cc.labels["ram"].text()
     win.ctx.config.set("cc_layout", None); cc.rebuild(); assert "cpu" in cc.labels
 

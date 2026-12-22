@@ -138,4 +138,6 @@ def test_workerpool_cancels_do_not_leak(mini_ctx, qtbot):
 
 
 def test_migration_6_rebuilds_knowledge_files(mini_ctx):
-    assert mini_ctx.db.version() == 6
+    assert mini_ctx.db.version() >= 6      # schema 6 = knowledge_files rebuild; 7 = extended plugins
+    # фактическое свойство миграции 6 (владение файлом на каталог) проверяется
+    # в test_overlapping_locations_keep_their_files
