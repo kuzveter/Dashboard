@@ -63,3 +63,21 @@ def test_summary():
     res = ni.summary(conn_fn=lambda kind="inet": conns, proc_name_fn=lambda pid: "x", io_fn=lambda pernic=True: io)
     assert res["connections"] == 2 and res["listening"] == 1 and res["adapters"] == 1
     assert res["totals"]["bytes_sent"] == 100
+
+
+def test_collect_single_walk():
+    """collect() — один проход net_connections + один net_io_counters; счётчики согласованы."""
+    calls = {"net": 0, "io": 0}
+    conns = [_conn(("0.0.0.0", 22), None, "LISTEN", 7), _conn(("127.0.0.1", 1), ("2.2.2.2", 2), "ESTABLISHED", 8)]
+    def conn_fn(kind="inet"):
+        calls["net"] += 1
+        return conns
+    io = {"Ethernet": namedtuple("IO", "bytes_sent bytes_recv packets_sent packets_recv drop_in err_in err_out in_errors out_errors")(100, 200, 1, 2, 0, 0, 0, 0, 0)}
+    def io_fn(pernic=True):
+        calls["io"] += 1
+        return io
+    res = ni.collect(conn_fn=conn_fn, proc_name_fn=lambda pid: "x", io_fn=io_fn)
+    assert calls["net"] == 1 and calls["io"] == 1     # по одному проходу на источник
+    assert len(res["connections"]) == 2 and len(res["listening"]) == 1
+    assert res["summary"]["connections"] == 2 and res["summary"]["listening"] == 1 and res["summary"]["adapters"] == 1
+    assert res["summary"]["totals"]["bytes_sent"] == 100

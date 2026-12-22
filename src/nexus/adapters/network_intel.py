@@ -82,3 +82,17 @@ def summary(conn_fn=None, proc_name_fn=None, io_fn=None) -> dict:
               "bytes_recv": sum(t["bytes_recv"] for t in traffic)}
     return {"connections": len(conns), "listening": len(listening),
             "adapters": len(traffic), "totals": totals}
+
+
+def collect(conn_fn=None, proc_name_fn=None, io_fn=None) -> dict:
+    """Однопроходный снимок (deferred-minor fix): один проход net_connections + один net_io_counters.
+    Возвращает connections/listening/traffic/summary — счётчики summary из того же прохода, что и
+    таблица (честный N), без расхождения «summary 1000 vs table 200»."""
+    conns = active_connections(limit=1000, conn_fn=conn_fn, proc_name_fn=proc_name_fn)
+    listening = [c for c in conns if (c["status"] or "").upper() == "LISTEN"]
+    traffic = adapter_traffic(io_fn=io_fn)
+    totals = {"bytes_sent": sum(t["bytes_sent"] for t in traffic),
+              "bytes_recv": sum(t["bytes_recv"] for t in traffic)}
+    return {"connections": conns, "listening": listening, "traffic": traffic,
+            "summary": {"connections": len(conns), "listening": len(listening),
+                        "adapters": len(traffic), "totals": totals}}

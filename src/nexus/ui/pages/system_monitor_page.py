@@ -229,15 +229,16 @@ class SystemMonitorPage(BasePage):
         self.tabs.addTab(w, "Сеть")
 
     def refresh_netintel(self):
-        def done(payload):
-            conns, listen, traffic, summ = payload
+        def done(res):
+            conns = res["connections"]
+            shown = conns[:200]
             fill_table(self.net_conn_t, [[c["proto"], c["laddr"] or "—", c["raddr"] or "—", c["status"] or "—",
-                                          str(c["pid"]) if c["pid"] else "—", c["process"] or "UNKNOWN"] for c in conns])
-            fill_table(self.net_listen_t, [[p["proto"], p["laddr"], str(p["pid"]) if p["pid"] else "—", p["process"] or "UNKNOWN"] for p in listen])
+                                          str(c["pid"]) if c["pid"] else "—", c["process"] or "UNKNOWN"] for c in shown])
+            fill_table(self.net_listen_t, [[p["proto"], p["laddr"], str(p["pid"]) if p["pid"] else "—", p["process"] or "UNKNOWN"] for p in res["listening"]])
             from nexus.ui.components.common import fmt_bytes
-            self.net_sum_l.setText(f"Соединений: {summ['connections']} · прослушивают: {summ['listening']} · адаптеров: {summ['adapters']} · "
+            summ = res["summary"]
+            cap = f" (в таблице {len(shown)})" if len(conns) > len(shown) else ""
+            self.net_sum_l.setText(f"Соединений: {summ['connections']}{cap} · прослушивают: {summ['listening']} · адаптеров: {summ['adapters']} · "
                                    f"отправлено {fmt_bytes(summ['totals']['bytes_sent'])}, получено {fmt_bytes(summ['totals']['bytes_recv'])}")
         self.net_sum_l.setText("Загрузка…")
-        self.run_async(self.ctx, lambda: (netintel.active_connections(), netintel.listening_ports(),
-                                          netintel.adapter_traffic(), netintel.summary()),
-                       done, lambda e: self.net_sum_l.setText(f"Сеть: {e}"), key="netintel")
+        self.run_async(self.ctx, netintel.collect, done, lambda e: self.net_sum_l.setText(f"Сеть: {e}"), key="netintel")
