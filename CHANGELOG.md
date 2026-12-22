@@ -51,6 +51,14 @@
 - **Расширенный реестр команд** (спека 3.0 §6.8): `core/commands.py` — персистентное избранное (settings "fav_commands", без миграций: get_favorites/is_favorite/toggle_favorite) и история команд (recent_commands из command_history, newest first). Палитра: ★-кнопка (избранное наверх), «История» (read-only просмотр).
 - **Исправлен системный баг конвенции `WorkerPool.submit(fn, on_result, on_error, *args)`**: три вызова передавали аргументы fn позиционно в on_result/on_error → TypeError «multiple values» — кнопки «Запустить» (Automation Center), «Создать копию»/«Восстановить» (Backup Center) были сломаны и не покрыты тестами. Починены все три + регресс-тесты.
 
+### Добавления (РАСШИРЕННЫЕ ПЛАГИНЫ, инкремент 8)
+
+- **Расширенные плагины** (спека 2.0 §19 Plugin Manager + решение пользователя 2026-12-20): плагины теперь предоставляют **команды**, **источники данных** и **виджеты**. `PluginContext.register_command(command_id, title, handler, permission=None)` / `register_data_source(name, fn)` / `register_widget(name, fn)`; метаданные — в БД (миграция 7: `plugin_commands`, `plugin_providers`, каскады), хендлеры — in-memory активного плагина.
+- **Гейтинг**: `PluginManager.run_command/read_provider` исполняют только если плагин активен (загружен) И разрешение команды выдано (default-deny, поверх существующего гейта EXECUTE_PLUGIN); ошибки хендлеров ловятся и логируются честно; деактивация очищает in-memory команды/провайдеры.
+- **Интеграции**: NEXUS CONTROL router — команда активного плагина по title (fallback после встроенных команд, action ("plugin_command", "pid:cid")); `run_search_action` ветка plugin_command (статус «Плагин X: результат/ошибка»); Command Palette — команды активных плагинов (категория «Плагин») через единую точку исполнения.
+- **Страница Plugin Manager**: секция «Предоставляет» — команды/данные/виджеты выбранного плагина, «Выполнить/Показать» с честным выводом (виджет — строки label:value, данные — json/str); метаданные команд видны даже когда плагин неактивен, но запуск заблокирован.
+- **Тест-фикс (существовавшая флаки-тесты, не регресс)**: `wait_for_sample` в smoke_test — детерминированное ожидание первого замера монитора (ранее фиксированный pump(6) не успевал за первым тиком с GPU/процессами/дисками).
+
 ### Изменено
 
 - requirements.txt: +pyqtgraph>=0.13, +pytest-qt>=4.2.

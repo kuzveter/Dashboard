@@ -34,3 +34,8 @@ Command Center, System Monitor, Application Hub, Project Station, AI Command Cen
 ## NEXUS CONTROL v2 + расширенный реестр команд (инкремент 7)
 
 Командный роутер (спека §6.18): запрос версий инструментов («версия python», «проверь версии» — честный отчёт из детектора, UNAVAILABLE/UNKNOWN без выдуманных чисел) и запуск рабочего окружения («запусти окружение <name>» → поиск профиля автоматизации → run_automation с подтверждением; выполнение в пуле, каждое действие через PermissionGate). Расширенный реестр команд (спека §6.8): персистентное избранное (★ в палитре, settings) и история команд (read-only просмотр command_history). Исправлен баг конвенции WorkerPool.submit (аргументы fn) — кнопки Automation/Backup.
+
+
+## Расширенные плагины — команды/данные/виджеты (инкремент 8)
+
+Plugin API расширен (спека §19): плагин в activate(ctx) вызывает ctx.register_command(id, title, handler, permission), ctx.register_data_source(name, fn), ctx.register_widget(name, fn). Метаданные хранятся в БД (plugin_commands, plugin_providers), хендлеры — в памяти активного плагина. Исполнение (PluginManager.run_command/read_provider) гейтится: плагин должен быть активен, а разрешение команды — выдано (default-deny поверх EXECUTE_PLUGIN). Команды активных плагинов доступны в NEXUS CONTROL router (по title) и Command Palette (категория «Плагин»); страница Plugin Manager показывает команды/данные/виджеты выбранного плагина с выполнением и просмотром.
