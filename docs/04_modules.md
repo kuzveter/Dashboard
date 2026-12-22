@@ -39,3 +39,8 @@ Command Center, System Monitor, Application Hub, Project Station, AI Command Cen
 ## Расширенные плагины — команды/данные/виджеты (инкремент 8)
 
 Plugin API расширен (спека §19): плагин в activate(ctx) вызывает ctx.register_command(id, title, handler, permission), ctx.register_data_source(name, fn), ctx.register_widget(name, fn). Метаданные хранятся в БД (plugin_commands, plugin_providers), хендлеры — в памяти активного плагина. Исполнение (PluginManager.run_command/read_provider) гейтится: плагин должен быть активен, а разрешение команды — выдано (default-deny поверх EXECUTE_PLUGIN). Команды активных плагинов доступны в NEXUS CONTROL router (по title) и Command Palette (категория «Плагин»); страница Plugin Manager показывает команды/данные/виджеты выбранного плагина с выполнением и просмотром.
+
+
+## Entity Graph / связи данных (инкремент 9)
+
+Граф сущностей (спека §6 — NEXUS как связанная среда): узлы = сущности базы знаний (приложения, проекты, AI-модели, заметки, проиндексированные файлы — через автосинк Nexus Memory), рёбра = явные связи (knowledge_links) + общие теги (производные, pairwise с cap на группу). Рёбра неориентированные (по одному на пару, link приоритетнее tag). Страница: визуальный граф (QGraphicsView, круговой layout) + таблица связей с фильтром + related-поиск («что связано с …»). Read-only производное от существующих таблиц, без миграций; роутер «граф сущностей»/«связи данных».
