@@ -63,6 +63,7 @@ def test_router_otkroi_grafik_not_entity_graph(mini_ctx):
     """«открой график» НЕ должен открывать Entity Graph (алиас «граф» не хватает «график»)."""
     r = CommandRouter(mini_ctx, None)
     assert r.route("открой график")["action"] != ("page", "entity_graph")
+    assert r.route("открой график загрузки")["action"] != ("page", "entity_graph")
 
 
 def test_router_otkroi_graf_still_entity_graph(mini_ctx):

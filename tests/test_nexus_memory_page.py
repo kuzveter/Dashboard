@@ -97,9 +97,9 @@ def test_index_tab_add_scan_search_export(window, mini_ctx, qtbot, tmp_path):
     assert rows and rows[0]["ext"] == ".md"
     out = tmp_path / "export.json"
     page.export_ui(str(out))
-    qtbot.waitUntil(lambda: out.exists(), timeout=8000)
+    qtbot.waitUntil(lambda: "Экспортировано" in page.index_status.text(), timeout=8000)
     data = json.loads(out.read_text(encoding="utf-8"))
-    assert "items" in data and "tags" in data
+    assert "items" in data and "tags" in data and "exported_at" in data
 
 
 def test_export_ui_non_blocking(window, mini_ctx, qtbot, monkeypatch, tmp_path):
