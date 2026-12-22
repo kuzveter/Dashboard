@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QGraphicsScene, QGraphicsView, QHBoxLa
 from nexus.modules.entity_graph import service as eg
 from nexus.modules.nexus_memory.store import KnowledgeStore
 from nexus.modules.nexus_memory.sync import sync_references
-from nexus.ui.components.common import button_row, fill_table, make_table
+from nexus.ui.components.common import fill_table, make_table
 from nexus.ui.pages.base import BasePage
 
 _KIND_LABELS = {"note": "Заметка", "app": "Программа", "project": "Проект", "ai_model": "AI-модель",
@@ -23,7 +23,8 @@ class EntityGraphPage(BasePage):
         super().__init__("Entity Graph")
         self.ctx = ctx
         self.store = KnowledgeStore(ctx.db)
-        self._graph = {"nodes": [], "edges": [], "stats": eg.stats(ctx) if ctx.db.version() >= 5 else {}}
+        self._graph = {"nodes": [], "edges": [],
+                       "stats": {"nodes": 0, "edges": 0, "links": 0, "tag_edges": 0, "skipped_tag_groups": 0}}
 
         row = QHBoxLayout()
         row.addWidget(QPushButton("Обновить граф", clicked=self.refresh_graph))
@@ -87,7 +88,7 @@ class EntityGraphPage(BasePage):
             return
         text = (f"Узлов: {st['nodes']} · Связей: {st['edges']} (явных: {st['links']}, по тегам: {st['tag_edges']})")
         if st["skipped_tag_groups"]:
-            text += f" · пропущено групп тегов (>50): {st['skipped_tag_groups']}"
+            text += f" · пропущено больших групп тегов: {st['skipped_tag_groups']}"
         self.status_l.setText(text)
 
     def _draw_visual(self, graph):
@@ -114,6 +115,13 @@ class EntityGraphPage(BasePage):
                 else:
                     line.setPen(QPen(QColor(79, 140, 255), 2))
                 line.setZValue(0)          # рёбра под узлами
+        # сцена охватывает все узлы (иначе крупные графы уезжают за вьюпорт) — review cleanup #6
+        if nodes:
+            self.scene.setSceneRect(self.scene.itemsBoundingRect().adjusted(-50, -50, 50, 50))
+            try:
+                self.view.fitInView(self.scene.sceneRect(), Qt.KeepAspectRatio)
+            except Exception:
+                pass
 
     def _fill_connections(self):
         titles = {n["id"]: n["title"] for n in self._graph.get("nodes", [])}
@@ -144,8 +152,12 @@ class EntityGraphPage(BasePage):
         if nid is None:
             self.related_l.setText("—")
             return
-        rel = eg.related(self.ctx, nid)
-        if not rel:
-            self.related_l.setText("Нет связанных сущностей.")
-            return
-        self.related_l.setText("; ".join(f"{r['neighbor_title']} [{r['relation']}]" for r in rel))
+        # используем кэшированный граф (без перестроения) — review cleanup #4
+        titles = {n["id"]: n["title"] for n in self._graph.get("nodes", [])}
+        out = []
+        for e in self._graph.get("edges", []):
+            if e["from"] == nid:
+                out.append(f"{titles.get(e['to'], '')} [{e['relation']}]")
+            elif e["to"] == nid:
+                out.append(f"{titles.get(e['from'], '')} [{e['relation']}]")
+        self.related_l.setText("; ".join(out) if out else "Нет связанных сущностей.")

@@ -263,7 +263,7 @@ class CommandRouter:
             return {"status": "DONE", "text": "Открываю AI Command Center → Resource Planner.", "action": ("page", "ai_center")}
         if re.match(r"^(?:зависимости|что\s+нужно\s+для\s+проекта|dependency)", q):
             return {"status": "DONE", "text": "Открываю Environment & Developer Center → Зависимости.", "action": ("page", "developer_center")}
-        if re.match(r"^(?:граф|граф\s+сущностей|связи\s+данных|entity\s*graph)", q):
+        if re.match(r"^(?:граф(?:\s|$)|связи\s+данных|entity\s*graph)", q):
             return {"status": "DONE", "text": "Открываю Entity Graph — граф сущностей.", "action": ("page", "entity_graph")}
 
         # найди <q> — глобальный поиск

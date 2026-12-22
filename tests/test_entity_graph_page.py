@@ -77,3 +77,38 @@ def test_entity_graph_navigable(window, app_ctx):
     assert window.stack.currentWidget() is window.pages["entity_graph"]
     from nexus.ui.pages.base import NotImplementedPage
     assert not isinstance(window.pages["entity_graph"], NotImplementedPage)
+
+
+def test_router_grafik_not_entity_graph(app_ctx):
+    """Finding #1: «график…» не должен误解маршрутизироваться в Entity Graph (word boundary)."""
+    from nexus.core.control import CommandRouter
+    r = CommandRouter(app_ctx, None)
+    assert r.route("график")["action"] is None
+    assert r.route("график загрузки")["action"] is None
+    assert r.route("граф сущностей")["action"] == ("page", "entity_graph")   # позитив по-прежнему работает
+
+
+def test_entity_graph_relation_filter(window, app_ctx, qtbot):
+    store = KnowledgeStore(app_ctx.db)
+    a = store.add_item("note", "A"); b = store.add_item("note", "B"); c = store.add_item("note", "C")
+    store.link(a, b)                                            # link A-B
+    store.set_tags(a, ["x"]); store.set_tags(b, ["x"]); store.set_tags(c, ["x"])   # tag A-B, A-C, B-C
+    page = window.pages["entity_graph"]
+    page.on_show()
+    qtbot.waitUntil(lambda: page.conn_t.rowCount() == 3, timeout=8000)   # A-B(link дедуп), A-C, B-C
+    page.relation_filter.setCurrentIndex(1)                    # только явные связи
+    assert page.conn_t.rowCount() == 1
+    page.relation_filter.setCurrentIndex(2)                    # только общие теги
+    assert page.conn_t.rowCount() == 2
+
+
+def test_entity_graph_syncs_catalog_to_nodes(window, app_ctx, qtbot):
+    """Finding #7b: каталог программ → автосинк (on_show) → узел графа (end-to-end связь)."""
+    app_ctx.db.execute("INSERT INTO applications(name, path, source, discovered_at) VALUES(?,?,?,?)",
+                       ("MyApp", r"C:\apps\myapp.exe", "test", "2026-12-20T00:00:00"))
+    page = window.pages["entity_graph"]
+    page.on_show()
+    qtbot.waitUntil(lambda: bool(page._graph.get("nodes")), timeout=8000)
+    titles = [n["title"] for n in page._graph["nodes"]]
+    kinds = {n["title"]: n["kind"] for n in page._graph["nodes"]}
+    assert "MyApp" in titles and kinds["MyApp"] == "app"   # автосинк сделал приложение узлом графа
