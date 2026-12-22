@@ -3,7 +3,7 @@ validation, activation behind EXECUTE_PLUGIN confirmation, permission grant/revo
 import logging
 import os
 
-from PySide6.QtWidgets import QDialog, QLabel, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout
 
 from nexus.core.plugin_manager import PluginError
 from nexus.ui.components.common import (button_row, confirm, error, fill_table, info, make_table, selected_data)
@@ -22,6 +22,18 @@ class PluginManagerPage(BasePage):
             ("Разрешения…", self.permissions_dialog), ("Ошибки каталога", self.show_errors), ("Открыть каталог", self.open_dir)))
         self.table = make_table(["ID", "Название", "Версия", "Состояние", "Загружен", "Права"])
         self.layout_.addWidget(self.table, 1)
+        # extended plugins: what the selected plugin provides (commands / data sources / widgets)
+        self.layout_.addWidget(QLabel("Предоставляет плагина (выберите плагин):"))
+        self.provides_t = make_table(["Тип", "Имя", "Permission"])
+        self.provides_t.setMaximumHeight(140)
+        self.layout_.addWidget(self.provides_t)
+        self.layout_.addLayout(button_row(("Выполнить / Показать", self.run_or_show)))
+        self.provides_out = QPlainTextEdit()
+        self.provides_out.setReadOnly(True)
+        self.provides_out.setMaximumHeight(90)
+        self.layout_.addWidget(self.provides_out)
+        self._provides_pid = None
+        self.table.itemSelectionChanged.connect(self.load_provides)
         self.status = QLabel(f"Каталог плагинов: {self.pm.dir}")
         self.status.setObjectName("muted")
         self.layout_.addWidget(self.status)
@@ -121,3 +133,45 @@ class PluginManagerPage(BasePage):
 
     def on_show(self) -> None:
         self.reload()
+
+    # ---- extended plugins: commands / data sources / widgets of the selected plugin
+    _KIND_LABELS = {"data": "данные", "widget": "виджет"}
+
+    def load_provides(self) -> None:
+        pid = selected_data(self.table)
+        self._provides_pid = pid
+        self.provides_out.setPlainText("")
+        if pid is None:
+            fill_table(self.provides_t, [], user_data=[])
+            return
+        rows, udata = [], []
+        for c in self.pm.commands_for(pid):
+            rows.append(["команда", c["command_id"], c["permission"] or "—"])
+            udata.append(("command", c["command_id"]))
+        for p in self.pm.providers_for(pid):
+            rows.append([self._KIND_LABELS.get(p["kind"], p["kind"]), p["name"], "—"])
+            udata.append((p["kind"], p["name"]))
+        fill_table(self.provides_t, rows, user_data=udata)
+
+    def run_or_show(self) -> None:
+        sel = selected_data(self.provides_t)
+        pid = self._provides_pid
+        if sel is None or pid is None:
+            info(self, "NEXUS DESK", "Выберите плагин и то, что он предоставляет.")
+            return
+        kind, name = sel
+        if kind == "command":
+            res = self.pm.run_command(pid, name)
+            self.provides_out.setPlainText(f"Результат: {res['result']}" if res["ok"] else f"Ошибка: {res['error']}")
+        else:
+            res = self.pm.read_provider(pid, name)
+            self.provides_out.setPlainText(self._fmt_data(res["data"]) if res["ok"] else f"Ошибка: {res['error']}")
+
+    @staticmethod
+    def _fmt_data(data) -> str:
+        if isinstance(data, list) and data and isinstance(data[0], (tuple, list)):
+            return "\n".join(f"{a}: {b}" for a, b in data)
+        if isinstance(data, (dict, list)):
+            import json
+            return json.dumps(data, ensure_ascii=False, indent=1)
+        return str(data)

@@ -225,3 +225,67 @@ def test_palette_shows_and_runs_plugin_command(window, app_ctx, qtbot):
     p.select_command("plugin:extplug:hello")
     p.execute_current()
     qtbot.waitUntil(lambda: "hello from plugin" in window.status.text(), timeout=5000)
+
+
+# ================= Task 3: plugin manager page — commands/data/widgets =================
+def _register_only(ctx):
+    d = ctx.data_dir / "plugins" / "extplug"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "id": "extplug", "name": "Ext Plug", "version": "1.0.0", "entry": "plugin.py",
+        "author": "qa", "description": "ext", "permissions": ["WRITE_FILES"]}), encoding="utf-8")
+    (d / "plugin.py").write_text(PLUGIN_BODY, encoding="utf-8")
+    ctx.plugins.discover_and_register()
+
+
+def _select_provides(page, name):
+    for r in range(page.provides_t.rowCount()):
+        if page.provides_t.item(r, 1).text() == name:
+            page.provides_t.selectRow(r)
+            return True
+    return False
+
+
+def test_plugin_page_lists_provides(window, app_ctx, qtbot):
+    _activate_plugin_cmd(app_ctx)
+    page = window.pages["plugin_manager"]
+    page.reload()
+    page.table.selectRow(0)
+    qtbot.waitUntil(lambda: page.provides_t.rowCount() >= 3, timeout=5000)
+    ids = {page.provides_t.item(r, 1).text() for r in range(page.provides_t.rowCount())}
+    assert {"hello", "write", "time", "status"} <= ids
+
+
+def test_plugin_page_run_command(window, app_ctx, qtbot):
+    _activate_plugin_cmd(app_ctx)
+    page = window.pages["plugin_manager"]
+    page.reload()
+    page.table.selectRow(0)
+    qtbot.waitUntil(lambda: page.provides_t.rowCount() >= 1, timeout=5000)
+    assert _select_provides(page, "hello")
+    page.run_or_show()
+    qtbot.waitUntil(lambda: "hello from plugin" in page.provides_out.toPlainText(), timeout=5000)
+
+
+def test_plugin_page_show_data(window, app_ctx, qtbot):
+    _activate_plugin_cmd(app_ctx)
+    page = window.pages["plugin_manager"]
+    page.reload()
+    page.table.selectRow(0)
+    qtbot.waitUntil(lambda: page.provides_t.rowCount() >= 1, timeout=5000)
+    assert _select_provides(page, "time")
+    page.run_or_show()
+    qtbot.waitUntil(lambda: "2026-12-20" in page.provides_out.toPlainText(), timeout=5000)
+
+
+def test_plugin_page_inactive_command_blocked(window, app_ctx, qtbot):
+    # активировали (метаданные команд попали в БД) → деактивировали → команда видна, но запуск заблокирован
+    _activate_plugin_cmd(app_ctx)
+    app_ctx.plugins.deactivate("extplug")
+    page = window.pages["plugin_manager"]
+    page.reload()
+    page.table.selectRow(0)
+    qtbot.waitUntil(lambda: page.provides_t.rowCount() >= 1, timeout=5000)
+    assert _select_provides(page, "hello")        # метаданные из БД видны даже когда плагин неактивен
+    page.run_or_show()
+    qtbot.waitUntil(lambda: "не активен" in page.provides_out.toPlainText(), timeout=5000)
