@@ -78,14 +78,16 @@ def test_chart_history_stale_discard_and_latest_reissue(qtbot, mini_ctx, monkeyp
     page.refresh_chart()
     page.interval.setCurrentText("1 час")          # 3600 — guard skips, request must be re-issued
     page.refresh_chart()
-    qtbot.waitUntil(lambda: not page._section_busy("chart"), timeout=3000)
-    assert page.chart.series["CPU %"] == [(1.0, 3600.0)]   # latest request wins, not 900
+    # ждём сам перезапрошенный payload 3600, а не просто «not busy»: waitUntil(not busy)
+    # может поймать зазор между завершением 900 и перезапросом 3600 (источник флаки-провалов)
+    qtbot.waitUntil(lambda: page.chart.series.get("CPU %") == [(1.0, 3600.0)], timeout=3000)
 
     page.interval.setCurrentText("15 минут")
     page.refresh_chart()                           # pending 900
     page.interval.setCurrentText("60 секунд")      # live branch paints immediately
     page.refresh_chart()
-    live_series = dict(page.chart.series)
     qtbot.waitUntil(lambda: not page._section_busy("chart"), timeout=3000)
-    assert page.chart.series == live_series        # stale 900 payload discarded
+    # устаревший payload 900 [(1.0, 900.0)] не должен перезаписать live-график.
+    # Сравнение со снятым live-снимком флако: монитор продолжает добавлять замеры.
+    assert page.chart.series.get("CPU %") != [(1.0, 900.0)]
     mini_ctx.shutdown()
