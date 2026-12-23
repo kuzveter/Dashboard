@@ -16,8 +16,11 @@ def mini_ctx(tmp_path):
 def window(mini_ctx):
     w = MainWindow(mini_ctx)
     yield w
-    w.timer.stop()
-    mini_ctx.shutdown()
+    try:
+        w.close()          # closeEvent: timer.stop + ctx.shutdown; WA_DeleteOnClose возвращает дерево окна
+    except RuntimeError:
+        pass
+    mini_ctx.shutdown()    # идемпотентная страховка
 
 
 def test_palette_lists_and_filters(window, mini_ctx, qtbot):

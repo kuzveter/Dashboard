@@ -41,6 +41,7 @@ log = logging.getLogger("nexus.ui")
 class MainWindow(QMainWindow):
     def __init__(self, ctx):
         super().__init__()
+        self.setAttribute(Qt.WA_DeleteOnClose)   # NEX-10: close() возвращает дерево окна (страницы/tray/таймеры) через deleteLater — без накопления между тестами
         self.ctx = ctx
         self.setWindowTitle("NEXUS DESK")
         self.resize(1280, 800)

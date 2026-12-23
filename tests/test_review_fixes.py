@@ -16,8 +16,11 @@ def mini_ctx(tmp_path):
 def window(mini_ctx, qapp):
     w = MainWindow(mini_ctx)
     yield w
-    w.timer.stop()
-    mini_ctx.shutdown()
+    try:
+        w.close()          # closeEvent: timer.stop + ctx.shutdown; WA_DeleteOnClose возвращает дерево окна
+    except RuntimeError:
+        pass
+    mini_ctx.shutdown()    # идемпотентная страховка
 
 
 def test_launch_action_goes_through_permission_gate(window, mini_ctx, monkeypatch):

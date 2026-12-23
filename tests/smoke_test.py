@@ -18,7 +18,10 @@ def win(tmp_path):
     w = MainWindow(ctx)
     w.show()
     yield w
-    w.close()
+    try:
+        w.close()
+    except RuntimeError:
+        pass  # окно уже удалено (WA_DeleteOnClose;some tests close it inside the body)
 
 
 def pump(n=3):
